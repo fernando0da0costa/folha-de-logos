@@ -12,6 +12,7 @@ Os botões têm desenho grande. **Voltar** fica sempre em cima à esquerda e **P
 - **Desenhar:** lápis, balde, borracha, reta, quadrado e círculo.
 - **Cores:** troca a folha toda entre preto e branco e colorido.
 - **Imprimir:** manda a folha A4.
+- **Otimizar** (em cima): refaz com mais nitidez. Na folha, melhora todas; com uma imagem escolhida, só ela.
 - **Novo:** apaga tudo e começa outra folha. Pergunta antes.
 - **Tocar numa imagem:** menor, maior, pintar, cortar, fundo, cor, original e tirar.
 - **Arrastar uma imagem em cima da outra:** troca as duas de lugar.

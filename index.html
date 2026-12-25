@@ -36,9 +36,11 @@ svg{fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-l
 .ic.yes{background:var(--yes);color:#fff}.ic.yes svg{stroke-width:4}
 .ic.soft{background:#ffffff22;color:#fff;width:48px;height:48px;position:relative}.ic.soft svg{width:25px;height:25px}
 #gear.hold{background:#fff6;transition:background .7s linear}
-#status{margin:0;flex:1;text-align:center;font-weight:700;font-size:16px;line-height:1.2}
+#status{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);margin:0;z-index:7;background:#12302be0;color:#fff;border-radius:18px;padding:6px 16px;font-weight:700;font-size:16px;line-height:1.25;text-align:center;width:max-content;max-width:92%;pointer-events:none}#status:empty{display:none}
 
-.mat{min-height:0;min-width:0;overflow:auto;padding:12px;display:flex;background-color:var(--mat);
+.gap{flex:1}
+.pill{height:54px;border:0;border-radius:27px;background:var(--y);color:#1d1a12;font-weight:800;font-size:17px;padding:0 18px 0 12px;display:flex;align-items:center;gap:6px;flex:none}.pill svg{width:30px;height:30px;stroke-width:1}.pill:active{transform:scale(.96)}.pill.on svg{animation:roda 1.6s linear infinite}
+.mat{position:relative;min-height:0;min-width:0;overflow:auto;padding:12px;display:flex;background-color:var(--mat);
   background-image:linear-gradient(var(--mat2) 1px,transparent 1px),linear-gradient(90deg,var(--mat2) 1px,transparent 1px);background-size:28px 28px}
 #sheets{display:flex;flex-direction:column;align-items:center;gap:16px;margin:auto}
 .page{position:relative;background:#fff;overflow:hidden;flex:none;width:calc(var(--mm)*var(--pw));height:calc(var(--mm)*var(--ph));border-radius:3px;box-shadow:0 3px 14px #0d4f4740}
@@ -129,7 +131,7 @@ dialog.full{width:100vw;height:100dvh;max-width:none;max-height:none;border-radi
 #crop [data-h*=l]{left:0}#crop [data-h*=r]{left:100%}#crop [data-h^=t]{top:0}#crop [data-h^=b]{top:100%}
 #crop [data-h=tl],#crop [data-h=br]{cursor:nwse-resize}#crop [data-h=tr],#crop [data-h=bl]{cursor:nesw-resize}
 #marks{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
-.askPic{position:relative;border:2px solid var(--rule);border-radius:10px;overflow:hidden;align-self:center;max-width:100%;line-height:0}.askPic canvas{max-width:100%;max-height:42dvh;display:block}#askMk{position:absolute;inset:0;width:100%;height:100%}
+.askPic{position:relative;border:2px solid var(--rule);border-radius:10px;overflow:hidden;align-self:center;max-width:100%;line-height:0}.askPic canvas{max-width:100%;max-height:42dvh;display:block}#askMk{position:absolute;inset:0;width:100%;height:100%}#askMk polygon{cursor:pointer}#askMk .off{fill:#fffffFd0!important;stroke:#8a9a95!important;stroke-dasharray:7 6}
 #askMk *,#marks *{fill:#ff6a0033;stroke:var(--pick);stroke-width:5px;vector-effect:non-scaling-stroke}
 #allPieces{height:60px;flex:none}
 #edHint{text-align:center;font-weight:700;color:var(--ink);min-height:1.4em}
@@ -170,7 +172,7 @@ dialog.full{width:100vw;height:100dvh;max-width:none;max-height:none;border-radi
 
 @media print{
   html,body{display:block;height:auto;overflow:visible;background:#fff!important}
-  #topBar,#dock,dialog,.empty,.grip,#wait,.tile::after{display:none!important}
+  #topBar,#dock,dialog,.empty,.grip,#wait,#status,.tile::after{display:none!important}
   .mat{display:block;padding:0;background:none;overflow:visible}
   #sheets{--mm:1mm!important;display:block;margin:0;opacity:1!important}
   .tile{outline:0!important}
@@ -182,8 +184,8 @@ dialog.full{width:100vw;height:100dvh;max-width:none;max-height:none;border-radi
 <style id="pageRule">@page{size:A4 portrait;margin:0}</style>
 </head>
 <body>
-<header class="top" id="topBar"><button class="ic" id="undoAll" aria-label="Voltar uma vez"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5L3 10l5 5"/><path d="M3 10h11a6 6 0 0 1 0 12h-3" transform="translate(0 -1.500)"/></svg></button><button class="ic" id="redoAll" aria-label="Ir para a frente" hidden style="transform:scaleX(-1)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5L3 10l5 5"/><path d="M3 10h11a6 6 0 0 1 0 12h-3" transform="translate(0 -1.500)"/></svg></button><p id="status" role="status"></p><button class="ic soft" id="gear" aria-label="Área do adulto. Segure para abrir"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.200"/><path d="M12 2.500v3M12 18.500v3M2.500 12h3M18.500 12h3M5.300 5.300l2.100 2.100M16.600 16.600l2.100 2.100M18.700 5.300l-2.100 2.100M7.400 16.600l-2.100 2.100"/></svg></button><button class="ic yes" id="ok" aria-label="Pronto" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13l5 5L20 6"/></svg></button></header>
-<main class="mat" id="mat"><div id="sheets"></div><div id="wait" aria-hidden="true"><i></i><span>Preparando…</span></div></main>
+<header class="top" id="topBar"><button class="ic" id="undoAll" aria-label="Voltar uma vez"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5L3 10l5 5"/><path d="M3 10h11a6 6 0 0 1 0 12h-3" transform="translate(0 -1.500)"/></svg></button><button class="ic" id="redoAll" aria-label="Ir para a frente" hidden style="transform:scaleX(-1)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5L3 10l5 5"/><path d="M3 10h11a6 6 0 0 1 0 12h-3" transform="translate(0 -1.500)"/></svg></button><span class="gap"></span><button class="pill" id="opt" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3l1.800 5.200L17 10l-5.200 1.800L10 17l-1.800-5.200L3 10l5.200-1.800z" fill="currentColor"/><path d="M18.500 14l.900 2.600 2.600.900-2.600.900-.900 2.600-.900-2.600-2.600-.900 2.600-.900z" fill="currentColor"/></svg><span>Otimizar</span></button><button class="ic soft" id="gear" aria-label="Área do adulto. Segure para abrir"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.200"/><path d="M12 2.500v3M12 18.500v3M2.500 12h3M18.500 12h3M5.300 5.300l2.100 2.100M16.600 16.600l2.100 2.100M18.700 5.300l-2.100 2.100M7.400 16.600l-2.100 2.100"/></svg></button><button class="ic yes" id="ok" aria-label="Pronto" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13l5 5L20 6"/></svg></button></header>
+<main class="mat" id="mat"><div id="sheets"></div><p id="status" role="status"></p><div id="wait" aria-hidden="true"><i></i><span>Preparando…</span></div></main>
 <nav id="dock">
   <div class="keys main" id="dkMain">
     <button class="key y" id="add" ><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.8"/><path d="M4 18l5-5 4 4 3-3 4 4"/></svg><span>Imagens</span></button>
@@ -225,6 +227,7 @@ dialog.full{width:100vw;height:100dvh;max-width:none;max-height:none;border-radi
 
 <dialog id="ask" aria-label="Separar os desenhos">
   <div class="sheet"><h2 style="text-align:center" id="askTxt" tabindex="-1" autofocus></h2>
+    <p class="hint" style="text-align:center;margin-top:-10px">Toque num quadro para tirar o que não quer</p>
     <div class="askPic" id="askPic"><canvas id="askCv"></canvas><svg id="askMk" viewBox="0 0 1 1" preserveAspectRatio="none"></svg></div>
     <div class="keys" style="grid-template-columns:1fr 1fr;--row:112px">
       <button class="key w tall" id="askNo"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M8 12h8"/></svg><span>Não, inteira</span></button>
@@ -356,7 +359,7 @@ const COLORS = [['#ffffff','Branco'],['#000000','Preto'],['#e53935','Vermelho'],
   ['#43a047','Verde'],['#1e88e5','Azul'],['#8e24aa','Roxo'],['#ec407a','Rosa']];
 const MAX = 2000;      // lado maior da imagem processada, em pixels
 const MIN = 1400;      // imagem menor que isto é ampliada
-const VERSION = '13 (25/12/2026)';
+const VERSION = '14 (25/12/2026)';
 const MARGIN = 5;      // margem da folha, em mm
 const HP = 15;         // muitas HP jato de tinta não imprimem os últimos 12,7 a 14,5 mm da folha
 let PAD = 1.5;       // respiro entre a linha e a imagem, em mm
@@ -471,7 +474,7 @@ function glow(s,d,w,h,tol){
   for(let y=0,p=0;y<h;y++) for(let x=0;x<w;x++,p++){ const i=p*4; let v=0; for(let c=0;c<3;c++) v=Math.max(v,s[i+c]-at(bg[c],x,y)); D[p]=v; const g=((y/S)|0)*gw+((x/S)|0); if(v>peak[g]) peak[g]=v; }
   peak=near(peak,2,Math.max);
   for(let y=0,p=0;y<h;y++) for(let x=0;x<w;x++,p++){
-    const i=p*4, top=at(peak,x,y); if(top<62){ d[i+3]=0; continue; }          // só marca d'água ou ruído
+    const i=p*4, top=at(peak,x,y); if(top<76){ d[i+3]=0; continue; }          // só marca d'água ou ruído
     const lo=Math.min(top*.6,Math.max(36,top*.24)*Math.sqrt(tol/36)), a=Math.max(0,Math.min(1,(D[p]-lo)/(top*.78-lo)));
     if(!a){ d[i+3]=0; continue; }
     const u=Math.max(.12,Math.min(1,D[p]/(top*.9)));                         // devolve a cor cheia na beirada
@@ -734,30 +737,43 @@ function stretched(c){                      // já veio esticada? reduzir e volt
   }
   return edge>0 && diff/edge<.28;
 }
-async function sharpen(c){                  // devolve um canvas maior e nítido, ou null se não precisa
+async function sharpen(c, force){           // devolve um canvas maior e nítido, ou null se não precisa
   while(Math.max(c.width,c.height)>240 && stretched(c)) c=half(c);
-  const w=c.width,h=c.height,T=96,P=8; if(Math.max(w,h)>1050) return null;
+  if(Math.max(c.width,c.height)>1600){ if(!force) return null; const q=1600/Math.max(c.width,c.height), z=canvasOf(c.width*q,c.height*q), g=z.getContext('2d',{willReadFrequently:true}); g.imageSmoothingQuality='high'; g.drawImage(c,0,0,z.width,z.height); c=z; }
+  const w=c.width,h=c.height,T=96,P=8;
   const x=c.getContext('2d',{willReadFrequently:true}), jobs=[]; let area=0;
   for(let ty=0;ty<h;ty+=T) for(let tx=0;tx<w;tx+=T){
     const l=Math.max(0,tx-P),t=Math.max(0,ty-P),r=Math.min(w,tx+T+P),b=Math.min(h,ty+T+P), d=x.getImageData(l,t,r-l,b-t); let lo=255,hi=0;
     for(let i=0;i<d.data.length;i+=4){ const v=d.data[i]+d.data[i+1]*2+d.data[i+2]>>2; if(v<lo)lo=v; if(v>hi)hi=v; }
     if(hi-lo>30){ jobs.push({tx,ty,l,t,d}); area+=d.width*d.height; }
   }
-  if(!jobs.length || area>450000) return null;
-  const o=canvasOf(w*4,h*4), y=o.getContext('2d'); y.imageSmoothingQuality='high'; y.drawImage(c,0,0,o.width,o.height);
+  if(!jobs.length) return null;
+  if(area>450000) return force ? sharpen((q=>{ const z=canvasOf(w*q,h*q), g=z.getContext('2d',{willReadFrequently:true}); g.imageSmoothingQuality='high'; g.drawImage(c,0,0,z.width,z.height); return z; })(Math.sqrt(400000/area)),true) : null;
+  const M=Math.min(4,3200/Math.max(w,h)), o=canvasOf(w*M,h*M), y=o.getContext('2d'); y.imageSmoothingQuality='high'; y.drawImage(c,0,0,o.width,o.height);
   for(const j of jobs){
     const px=await net(j.d,'nitidez'), W=j.d.width*4, H=j.d.height*4, k=canvasOf(W,H); k.getContext('2d').putImageData(new ImageData(px,W,H),0,0);
-    const sx=(j.tx-j.l)*4, sy=(j.ty-j.t)*4, sw=Math.min(T,w-j.tx)*4, sh=Math.min(T,h-j.ty)*4; y.drawImage(k,sx,sy,sw,sh,j.tx*4,j.ty*4,sw,sh);
+    const sx=(j.tx-j.l)*4, sy=(j.ty-j.t)*4, sw=Math.min(T,w-j.tx)*4, sh=Math.min(T,h-j.ty)*4; y.drawImage(k,sx,sy,sw,sh,j.tx*M,j.ty*M,sw/4*M+.5,sh/4*M+.5);
   }
   return o;
 }
+const up4=async c=>{ const o=await sharpen(c,true); if(o&&o.width>=c.width*1.9) return o; const z=canvasOf(c.width*2,c.height*2), x=z.getContext('2d'); x.imageSmoothingQuality='high'; x.drawImage(o||c,0,0,z.width,z.height); return z; };
 async function rawCanvas(blob){ const u=URL.createObjectURL(blob); try{ const im=new Image(); im.src=u; await im.decode(); const c=canvasOf(im.naturalWidth,im.naturalHeight), x=c.getContext('2d',{willReadFrequently:true}); x.drawImage(im,0,0); return c; } finally{ URL.revokeObjectURL(u); } }
 const pngOf=c=>new Promise(q=>c.toBlob(q,'image/png'));
 /* Refaz um item com mais nitidez. Pedaço: volta na imagem original, melhora só aquela área e recorta de novo */
-async function better(it){
-  if(!it.orig){
-    const c=await rawCanvas(it.blob), d=c.getContext('2d').getImageData(0,0,c.width,c.height).data; for(let i=3;i<d.length;i+=40) if(d[i]<250) return null;      // já é transparente
-    const o=await sharpen(c); if(!o) return null; const q=Math.min(1,2000/Math.max(o.width,o.height)), z=canvasOf(o.width*q,o.height*q), x=z.getContext('2d'); x.imageSmoothingQuality='high'; x.drawImage(o,0,0,z.width,z.height); return {hd:await pngOf(z)};
+const HDM=.6;       // onde fica a beirada depois da nitidez
+async function better(it,force){
+  if(!it.orig||!it.box||!it.orig.blob){
+    const c=await rawCanvas(it.blob), d=c.getContext('2d').getImageData(0,0,c.width,c.height).data; let holes=false; for(let i=3;i<d.length;i+=40) if(d[i]<250){ holes=true; break; }
+    if(!holes){ const o=await sharpen(c,force); if(!o) return null; const q=Math.min(1,2000/Math.max(o.width,o.height)), z=canvasOf(o.width*q,o.height*q), x=z.getContext('2d'); x.imageSmoothingQuality='high'; x.drawImage(o,0,0,z.width,z.height); return {hd:await pngOf(z)}; }
+    if(!force) return null;
+    // já transparente (PNG, desenho, pintura): melhora a cor e o recorte em separado
+    const q=Math.min(1,900/Math.max(c.width,c.height)), w=Math.max(8,Math.round(c.width*q)), h=Math.max(8,Math.round(c.height*q)), A=canvasOf(w,h), B=canvasOf(w,h), ax=A.getContext('2d',{willReadFrequently:true}), bx=B.getContext('2d',{willReadFrequently:true});
+    ax.imageSmoothingQuality=bx.imageSmoothingQuality='high'; ax.fillStyle='#fff'; ax.fillRect(0,0,w,h); ax.drawImage(c,0,0,w,h); bx.drawImage(c,0,0,w,h);
+    const m=bx.getImageData(0,0,w,h); for(let i=0;i<m.data.length;i+=4){ m.data[i]=m.data[i+1]=m.data[i+2]=m.data[i+3]; m.data[i+3]=255; } bx.putImageData(m,0,0);
+    const M=await up4(B), W=M.width, H=M.height, C=canvasOf(W,H); { const g=C.getContext('2d'); g.imageSmoothingQuality='high'; g.drawImage(await up4(A),0,0,W,H); }
+    const f=C.getContext('2d').getImageData(0,0,W,H), a=M.getContext('2d').getImageData(0,0,W,H).data, z=f.data;
+    for(let i=0;i<z.length;i+=4){ const v=a[i]/255; if(v<.04){ z[i+3]=0; continue; } for(let k=0;k<3;k++) z[i+k]=(z[i+k]-(1-v)*255)/v; z[i+3]=a[i]; }
+    const o=canvasOf(W,H); o.getContext('2d').putImageData(f,0,0); return {blob:await pngOf(o),flat:true};
   }
   const src=await rawCanvas(it.orig.blob), [bx,by,bw,bh]=it.box, W=src.width, H=src.height, m=Math.round(Math.max(W,H)*.012)+4;
   const l=Math.max(0,Math.floor(bx*W-m)), t=Math.max(0,Math.floor(by*H-m)), r=Math.min(W,Math.ceil((bx+bw)*W+m)), b=Math.min(H,Math.ceil((by+bh)*H+m)), c=canvasOf(r-l,b-t), x=c.getContext('2d',{willReadFrequently:true});
@@ -770,10 +786,10 @@ async function better(it){
     const f=x.getImageData(0,0,c.width,c.height), all=src.getContext('2d').getImageData(0,0,W,H), bg=findBg(all.data,W,H).lo;
     for(let i=0;i<f.data.length;i+=4) if(!md.data[i+3]) for(let k=0;k<3;k++) f.data[i+k]=bg[k]; x.putImageData(f,0,0);
   }
-  const o=await sharpen(c); if(!o) return null;
+  const o=await sharpen(c,force); if(!o) return null;
   const big=Math.min(6,Math.max(1,MIN/Math.max(o.width,o.height))), z=canvasOf(o.width*big,o.height*big), zx=z.getContext('2d',{willReadFrequently:true}); zx.imageSmoothingQuality='high'; zx.drawImage(o,0,0,z.width,z.height);
   const im=zx.getImageData(0,0,z.width,z.height); im.k=big; const n=z.width*z.height; let d;
-  if(it.key){ d=new Uint8ClampedArray(im.data); glow(im.data,d,z.width,z.height,36); for(let i=3;i<n*4;i+=4) if(d[i]) d[i]=Math.max(0,Math.min(1,(d[i]/255-.42)*2.6+.5))*255; }
+  if(it.key){ d=new Uint8ClampedArray(im.data); glow(im.data,d,z.width,z.height,36); for(let i=3;i<n*4;i+=4) if(d[i]) d[i]=Math.max(0,Math.min(1,(d[i]/255-HDM)*2.8+.5))*255; }
   else { const q=cut(im,{remove:true,holes:true,tol:36,ops:[]}); if(q.empty) return null; d=q.data.data; }
   zx.putImageData(new ImageData(d,z.width,z.height),0,0); zx.globalCompositeOperation='destination-in'; zx.imageSmoothingEnabled=true; zx.drawImage(mask,0,0,z.width,z.height);
   const f=zx.getImageData(0,0,z.width,z.height).data; let L=z.width,A=z.height,R=-1,B=-1,ink=0;
@@ -815,34 +831,53 @@ function snug(src,m,tol){
 }
 
 /* Fila da IA: trabalha por trás, sem travar os botões */
-const minds=new Map(), failed=new Set(); let dreaming=null;
+const minds=new Map(), failed=new Set(); let dreaming=null, asked=0, ready=0;
+const rest=t=>new Promise(q=>setTimeout(q,t));
+const calm=async()=>{ while(busy||qRun||bgOpen||corOpen||running||$('dlg').open||$('board').open||$('ask').open) await rest(300); };      // não troca a imagem no meio de um ajuste
 async function dream(){
-  if(dreaming) return;
+  if(dreaming) return; dreaming=-1;
   for(;;){
-    const it=items.find(i=>i.later&&!failed.has(i.id)); if(!it) break;
-    dreaming=it.id; badge();
-    try{ if(!minds.has(it.id)) minds.set(it.id, await think(await decode(srcOf(it)))); }catch(e){ failed.add(it.id); console.warn('IA:',e.message); continue; }
-    while(busy||qRun||$('dlg').open||$('board').open) await new Promise(q=>setTimeout(q,300));       // não troca a imagem no meio de um ajuste
-    const now=items.find(i=>i.id===it.id); if(!now||!now.later) continue;
-    try{ await build(now); }catch(e){} now.later=false; render2();
-  }
-  dreaming=null; badge();
-  for(;;){                                  // agora a nitidez, uma imagem de cada vez
-    const it=cfg.hd&&items.find(needs); if(!it) break;
-    dreaming=it.id; badge(); let got=null;
-    try{ got=await better(it); }catch(e){ failed.add(it.id); console.warn('Nitidez:',e.message); continue; }
-    while(busy||qRun||sel||$('dlg').open||$('board').open) await new Promise(q=>setTimeout(q,300));
-    const now=items.find(i=>i.id===it.id); if(!now||!needs(now)) continue;
-    now.hdDone=true; if(!got) continue;
-    if(got.hd){ now.hd=got.hd; now.hdNew=true; now.wasLight=now.light; } else { now.blob=got.blob; now.fresh=true; now.sharp=true; }
-    try{ await build(now); }catch(e){} render2();
+    // primeiro o fundo das fotos, depois as que a pessoa pediu, depois as automáticas. Olha a folha de novo a cada volta: imagem nova entra na fila
+    const it=items.find(i=>i.later&&!failed.has(i.id)) || items.find(i=>i.want) || (cfg.hd&&items.find(needs)); if(!it) break;
+    dreaming=it.id; badge(); const live=()=>items.find(i=>i.id===it.id);
+    if(it.later&&!failed.has(it.id)){
+      try{ if(!minds.has(it.id)) minds.set(it.id, await think(await decode(srcOf(it)))); }catch(e){ failed.add(it.id); console.warn('IA:',e.message); continue; }
+      await calm(); const now=live(); if(!now||!now.later) continue;
+      try{ await build(now); }catch(e){} now.later=false; render2(); continue;
+    }
+    const want=!!it.want; let got=null, bad=false;
+    try{ got=await better(it,want); }catch(e){ bad=true; failed.add(it.id); console.warn('Nitidez:',e.message); }
+    await calm(); const now=live(); if(!now) continue;
+    if(want){ now.want=false; ready++; if(bad) flops++; }
+    if(bad) { tick(); continue; }
+    now.hdDone=true;
+    if(got){
+      if(got.hd){ now.wasLight=now.light; now.hd=got.hd; now.hdNew=true; now.hdRaw=!!now.raw; }
+      else { now.blob=got.blob; now.fresh=true; now.sharp=true; if(got.flat) now.remove=false; }
+      try{ await build(now); }catch(e){}
+    }
+    render2(); tick();
   }
   dreaming=null; badge();
 }
+let flops=0;
+function tick(){                            // aviso do botão Otimizar
+  if(!asked) return; const left=items.filter(i=>i.want).length;
+  if(left) $('status').textContent=`Otimizando ${Math.min(asked,ready+1)} de ${asked}`;
+  else { $('status').textContent=flops?'Não deu para otimizar. Abra com internet uma vez e tente de novo.':'Pronto! Otimizado.'; asked=ready=flops=0; setTimeout(()=>{ if(!busy&&!asked) render2(); },2600); }
+  $('opt').classList.toggle('on',left>0);
+}
+/* Botão Otimizar: com uma imagem escolhida, só ela; na folha, todas */
+$('opt').onclick=()=>{
+  if(busy) return; if(bgOpen) endBg(); if(corOpen) endCor();
+  const list=(sel?[sel.it]:items).filter(i=>!i.want&&!i.hd&&!i.sharp);
+  if(!list.length){ render2(); $('status').textContent=items.some(i=>i.want)?'Já estou otimizando':sel?'Esta já está otimizada':'Todas já estão otimizadas'; setTimeout(()=>{ if(!busy&&!asked) render2(); },2200); return; }
+  mark(); hist[hist.length-1].sign=''; list.forEach(i=>{ i.want=true; failed.delete(i.id); }); asked+=list.length; render(); tick(); dream();
+};
 const needs=i=>!i.hdDone&&!i.raw&&!i.later&&!i.ops.length&&!failed.has(i.id)&&(i.orig?!!(i.box&&i.orig.blob):(i.remove&&(i.how==='cor'||i.key)));
-function render2(){ const d=dreaming; dreaming=-1; render(); dreaming=d; }
-function badge(){ for(const q of spots.values()) q.b.classList.toggle('dream',!!dreaming&&(q.it.id===dreaming||!!q.it.later)&&!failed.has(q.it.id)); }
-const srcOf=it=>it.hd&&!it.raw?it.hd:it.blob;
+function render2(){ const d=dreaming; dreaming=d||-1; render(); dreaming=d; if(asked) tick(); }
+function badge(){ for(const q of spots.values()) q.b.classList.toggle('dream',!!dreaming&&(q.it.id===dreaming||!!q.it.later||!!q.it.want)&&!failed.has(q.it.id)); }
+const srcOf=it=>it.hd&&(!it.raw||it.hdRaw)?it.hd:it.blob;
 /* Processa um item e guarda o PNG recortado */
 async function build(it, src, keepRaw){
   src = src || await decode(srcOf(it));
@@ -1115,14 +1150,14 @@ e.setAttribute('aria-label','Colocar imagens'); e.innerHTML=`<span><svg viewBox=
   keep();
   for(const k of ['print','fresh','pdf','png','svg','clear','bAuto','tone']) $(k).disabled=!has||busy>0;
   for(const k of ['add','paint']) $(k).disabled=busy>0;
-  $('undoAll').disabled=!hist.length||busy>0; $('redoAll').hidden=!ahead.length||busy>0; $('svg').hidden=cfg.lines!=='cut';
+  $('opt').hidden=!has; $('opt').disabled=busy>0; $('undoAll').disabled=!hist.length||busy>0; $('redoAll').hidden=!ahead.length||busy>0; $('svg').hidden=cfg.lines!=='cut';
   $('sizeBox').hidden=cfg.fit==='max'&&cfg.auto;
   $('sizeOut').textContent=(cfg.fit==='max'?'até ':'')+(L.s/10).toFixed(1).replace('.',',')+' cm';
   if(has) $('size').value=L.s/10;
   $('gapOut').textContent=cfg.gap+' mm';
   $('lineBox').hidden=cfg.lines==='none'; $('offBox').hidden=cfg.lines!=='cut'; $('offOut').textContent=String(cfg.offset).replace('.',',')+' mm';
   for(const b of $('lines').children) b.setAttribute('aria-pressed',b.dataset.l===cfg.lines);
-  if(!busy) say(sel ? $('sheets').dataset.dim : L.pages.length>1 ? L.pages.length+' folhas' : '');
+  if(!busy&&!asked) say(sel ? $('sheets').dataset.dim : L.pages.length>1 ? L.pages.length+' folhas' : '');
 }
 /* Anima as imagens do lugar antigo para o novo */
 function glide(old){
@@ -1457,7 +1492,7 @@ function groups(im, words){
 async function splitAll(im,from,least,sets){
   const got=[], w=im.width, h=im.height; sets=sets||groups(im);
   if(sets.length>=least) for(const q of sets){ const {G,gw}=q;
-    const c=document.createElement('canvas'); c.width=w; c.height=h; const x=c.getContext('2d'); for(const g of q.c) x.fillRect((g%gw)*G,((g/gw)|0)*G,G,G);
+    const c=document.createElement('canvas'); c.width=w; c.height=h; const x=c.getContext('2d'); for(const g of q.c) x.fillRect((g%gw)*G-G*.5,((g/gw)|0)*G-G*.5,G*2,G*2);      // meia folga, para não cortar a pontinha
     const one=await savePiece(x,q.mark,im,from); if(one) got.push(one);
   }
   return got;
@@ -1484,15 +1519,25 @@ $('bOrig').onclick=async()=>{
 /* Coloca uma imagem do jeito automático: tira o fundo e, se for tela com vários logos, já separa */
 async function auto(it){
   const full=await build(it); if(it.later||it.how==='ia') return [it];
-  const im=lastRes.data, sets=groups(im,true); if(sets.length<2 || !await askSplit(it,full,sets)) return [it];
-  const got=await splitAll(im,it,2,sets); return got.length>1?got:[it];
+  const im=lastRes.data, sets=groups(im,true); if(sets.length<2) return [it]; sets.forEach(q=>q.on=!tiny(im,q));
+  if(!await askSplit(it,full,sets)) return [it];
+  const got=await splitAll(im,it,1,sets.filter(q=>q.on)); return got.length?got:[it];
 }
-/* Mostra o recorte pronto e pergunta. Não (ou fechar) = fica inteira, só sem o fundo */
+/* Texto miúdo comprido (aviso legal): começa desmarcado */
+function tiny(im,q){
+  const w=im.width,h=im.height,[a,,b]=q.mark, l=a[0]*w|0,t=a[1]*h|0,r=b[0]*w|0,e=b[1]*h|0; if(r-l<w*.4||(r-l)<(e-t)*3) return false;
+  let runs=0,ink=0; for(let x=l;x<r;x+=2){ let on=false; for(let y=t;y<e;y++){ const v=im.data[(y*w+x)*4+3]>90; if(v){ ink++; if(!on) runs++; } on=v; } }
+  return runs>0 && ink/runs<(e-t)*.09;
+}
+/* Mostra o recorte pronto e pergunta. Tocar num quadro tira ou põe. Não (ou fechar) = fica inteira, só sem o fundo */
 function askSplit(it,full,sets){
   const c=$('askCv'), q=Math.min(1,900/Math.max(full.width,full.height)); c.width=Math.round(full.width*q); c.height=Math.round(full.height*q);
   const x=c.getContext('2d'); x.fillStyle=bgOf(it); x.fillRect(0,0,c.width,c.height); x.imageSmoothingQuality='high'; x.drawImage(full,0,0,c.width,c.height);
-  $('askMk').innerHTML=sets.map(g=>`<polygon points="${g.mark.map(p=>p.join()).join(' ')}"/>`).join('');
-  $('askTxt').textContent=`Achei ${sets.length} desenhos. Separar?`; tell($('askTxt').textContent);
+  const draw=()=>{ const n=sets.filter(q=>q.on).length;
+    $('askMk').innerHTML=sets.map((g,i)=>`<polygon data-i="${i}" class="${g.on?'':'off'}" points="${g.mark.map(p=>p.join()).join(' ')}"/>`).join('');
+    $('askTxt').textContent=`Achei ${sets.length} desenhos. Separar?`; $('askYes').querySelector('span').textContent=n===sets.length?'Sim, separar':`Separar só ${n}`; $('askYes').disabled=!n; };
+  draw(); tell($('askTxt').textContent);
+  $('askMk').onclick=e=>{ const i=e.target.dataset.i; if(i===undefined) return; sets[i].on=!sets[i].on; draw(); };
   return new Promise(ok=>{ let yes=false; $('askYes').onclick=()=>{ yes=true; $('ask').close(); }; $('askNo').onclick=()=>$('ask').close(); $('ask').onclose=()=>ok(yes); $('ask').showModal(); });
 }
 /* Botão Novo */
@@ -1698,7 +1743,7 @@ let store=null, kept=new Set(), keptSrc=new Set(), timer;
 const tx=(mode,job)=>new Promise((ok,no)=>{ const t=store.transaction('f',mode), q=job(t.objectStore('f')); t.oncomplete=()=>ok(q&&q.result); t.onerror=t.onabort=()=>no(t.error); });
 function keep(){ if(!store) return; clearTimeout(timer); timer=setTimeout(writeAll,400); }
 function writeAll(){
-  const now=new Set(items.map(i=>i.id)), meta={v:12,memo:{key:memo.key,set:memo.set,tree:memo.tree},cfg:{...cfg},items:items.map(({id,name,how,ai,remove,holes,tol,ops,bg,tint,inv,copies,k,w,h,light,hard,mask,later,key,orig,raw,box,hdDone,sharp,hd,wasLight})=>({id,name,how,ai,remove,holes,tol,ops,bg,tint,inv,copies,k,w,h,light,hard,mask,later,key,raw,orig:orig&&{id:orig.id,name:orig.name},box,hdDone,sharp,hasHd:!!hd,wasLight}))};
+  const now=new Set(items.map(i=>i.id)), meta={v:12,memo:{key:memo.key,set:memo.set,tree:memo.tree},cfg:{...cfg},items:items.map(({id,name,how,ai,remove,holes,tol,ops,bg,tint,inv,copies,k,w,h,light,hard,mask,later,key,orig,raw,box,hdDone,sharp,hd,wasLight,hdRaw})=>({id,name,how,ai,remove,holes,tol,ops,bg,tint,inv,copies,k,w,h,light,hard,mask,later,key,raw,orig:orig&&{id:orig.id,name:orig.name},box,hdDone,sharp,hasHd:!!hd,wasLight,hdRaw}))};
   return tx('readwrite',f=>{
     f.put(meta,'meta');
     for(const i of items) if(!kept.has(i.id)||i.fresh){ f.put(i.blob,i.id); i.fresh=false; }
