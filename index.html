@@ -83,6 +83,7 @@ body.drag .page{outline:6px solid var(--y)}
 .key:active{transform:scale(.96)}.key:disabled{opacity:.35;cursor:default;transform:none}
 .y{--c:var(--y)}.o{--c:var(--o)}.p{--c:var(--p)}.b{--c:var(--b)}.g{--c:var(--g)}.r{--c:var(--r)}
 #tone[aria-pressed=true]{background:conic-gradient(from 200deg,#ff8f8f,#ffd75e,#8fe0a6,#8cc8ff,#c9b0ff,#ff8f8f)}
+#dkCor{height:calc(var(--row)*2 + 10px);display:flex;flex-direction:column;justify-content:space-between}.corRow{display:flex;align-items:center;gap:8px;height:var(--row);min-width:0}.corRow b{width:66px;flex:none;font-size:15px}.corRow .strip{flex:1;min-width:0}
 #dkBg{height:calc(var(--row)*2 + 10px);display:flex;flex-direction:column;justify-content:space-between}
 .bgRow{display:flex;gap:14px;align-items:center;height:var(--row)}.key.slim{height:100%;flex:none;font-size:15px;flex-direction:column;gap:2px;width:88px}.key.slim svg{width:30px;height:30px}
 .key.slim[aria-pressed=false]{background:#e4e9e7}
@@ -128,14 +129,15 @@ dialog.full{width:100vw;height:100dvh;max-width:none;max-height:none;border-radi
 #crop [data-h*=l]{left:0}#crop [data-h*=r]{left:100%}#crop [data-h^=t]{top:0}#crop [data-h^=b]{top:100%}
 #crop [data-h=tl],#crop [data-h=br]{cursor:nwse-resize}#crop [data-h=tr],#crop [data-h=bl]{cursor:nesw-resize}
 #marks{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
-#marks *{fill:#ff6a0033;stroke:var(--pick);stroke-width:5px;vector-effect:non-scaling-stroke}
+.askPic{position:relative;border:2px solid var(--rule);border-radius:10px;overflow:hidden;align-self:center;max-width:100%;line-height:0}.askPic canvas{max-width:100%;max-height:42dvh;display:block}#askMk{position:absolute;inset:0;width:100%;height:100%}
+#askMk *,#marks *{fill:#ff6a0033;stroke:var(--pick);stroke-width:5px;vector-effect:non-scaling-stroke}
 #allPieces{height:60px;flex:none}
 #edHint{text-align:center;font-weight:700;color:var(--ink);min-height:1.4em}
 .moreBox{max-height:38dvh;overflow:auto;border-top:2px solid var(--rule);padding-top:12px;display:flex;flex-direction:column;gap:18px}
 
 /* área do adulto */
 .sheet,.saveBox{display:flex;flex-direction:column;gap:18px;padding:18px}.saveBox p{margin:0}
-.shTop{display:flex;justify-content:space-between;align-items:center}h2{margin:0;font-size:24px;letter-spacing:-.01em}
+.shTop{display:flex;justify-content:space-between;align-items:center}h2:focus{outline:0}h2{margin:0;font-size:24px;letter-spacing:-.01em}
 .three{display:flex;gap:10px}.three .btn{flex:1}
 .btn{min-height:50px;border-radius:14px;border:2px solid var(--on);background:#fff;font-weight:700;padding:8px 12px}
 .btn:disabled{opacity:.45}.btn.go{background:var(--y);border-color:var(--y)}.btn.bad{border-color:#b3261e;color:#b3261e}.btn.small{min-height:46px;font-size:16px}
@@ -159,6 +161,7 @@ dialog.full{width:100vw;height:100dvh;max-width:none;max-height:none;border-radi
   #topBar{grid-column:1/-1}#dock{grid-row:2;grid-column:1;box-shadow:2px 0 12px #0d4f4722;padding:16px}.mat{grid-row:2;grid-column:2;padding:20px}
   .keys.main .key,.keys.main #add,.keys.main #paint{grid-column:1/-1;flex-direction:row;gap:12px;font-size:18px}.keys.main{grid-auto-rows:clamp(58px,13dvh,112px)}.keys.pic{grid-template-columns:1fr 1fr}.pic .key{font-size:15px}
   .key{flex-direction:column;gap:4px}
+  #dkCor{height:auto;gap:14px}.corRow{flex-direction:column;align-items:stretch;height:auto}
   #dkBg{height:auto;gap:16px}.bgRow{flex-direction:column;height:auto;align-items:stretch}.key.slim{width:100%;height:var(--row)}.sw.strip{flex-wrap:wrap;height:auto;overflow:visible}
   .sw.ink{display:flex}.sw.ink>*{width:50px}.six{max-width:760px;width:calc(100% - 24px);align-self:center}.four4{max-width:560px;width:calc(100% - 24px);align-self:center}
 }
@@ -195,9 +198,13 @@ dialog.full{width:100vw;height:100dvh;max-width:none;max-height:none;border-radi
     <button class="key o" id="bPaint" ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 3l-9 10 3 3L23 6z" transform="translate(-2 0)"/><path d="M10 14c-4 0-3 5-7 6 3 2 9 1 9-4z"/></svg><span>Pintar</span></button>
     <button class="key b" id="bCrop" ><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.500 8L20 19M8.500 16L20 5"/></svg><span>Cortar</span></button>
     <button class="key p" id="bBg" ><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3" stroke-dasharray="3.500 3"/><circle cx="12" cy="12" r="4.500" fill="currentColor"/></svg><span>Fundo</span></button>
-    <button class="key y" id="bSplit"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>Separar</span></button>
+    <button class="key y" id="bColor"><svg viewBox="0 0 24 24" aria-hidden="true" style="stroke:#fff;stroke-width:1.5"><circle cx="8" cy="8.500" r="5.500" fill="#e53935"/><circle cx="16" cy="8.500" r="5.500" fill="#fdd835"/><circle cx="12" cy="15.500" r="5.500" fill="#1e88e5"/></svg><span>Cor</span></button>
     <button class="key w" id="bOrig" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 8.500l1.200 2.500 2.800.400-2 1.900.500 2.700-2.500-1.300-2.500 1.300.500-2.700-2-1.900 2.800-.400z" fill="currentColor"/></svg><span>Original</span></button>
     <button class="key r" id="bDel" ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg><span>Tirar</span></button>
+  </div>
+  <div id="dkCor" hidden>
+    <div class="corRow"><b>Desenho</b><div class="sw strip" id="cInk"></div></div>
+    <div class="corRow"><b>Papel</b><div class="sw strip" id="cBg"></div></div>
   </div>
   <div id="dkBg" hidden>
     <div class="bgRow"><button class="key p slim" id="qRemove" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3" stroke-dasharray="3.500 3"/><circle cx="12" cy="12" r="4.500" fill="currentColor"/></svg><span>Sem fundo</span></button>
@@ -209,10 +216,19 @@ dialog.full{width:100vw;height:100dvh;max-width:none;max-height:none;border-radi
 <input type="file" id="file" accept="image/*" multiple hidden>
 
 <dialog id="again" aria-label="Começar de novo">
-  <div class="sheet"><h2 style="text-align:center">Apagar tudo e começar de novo?</h2>
+  <div class="sheet"><h2 style="text-align:center" tabindex="-1" autofocus>Apagar tudo e começar de novo?</h2>
     <div class="keys" style="grid-template-columns:1fr 1fr;--row:120px">
       <button class="key g tall" id="agNo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5L3 10l5 5"/><path d="M3 10h11a6 6 0 0 1 0 12h-3" transform="translate(0 -1.500)"/></svg><span>Não, voltar</span></button>
       <button class="key r tall" id="agYes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg><span>Sim, apagar</span></button>
+    </div></div>
+</dialog>
+
+<dialog id="ask" aria-label="Separar os desenhos">
+  <div class="sheet"><h2 style="text-align:center" id="askTxt" tabindex="-1" autofocus></h2>
+    <div class="askPic" id="askPic"><canvas id="askCv"></canvas><svg id="askMk" viewBox="0 0 1 1" preserveAspectRatio="none"></svg></div>
+    <div class="keys" style="grid-template-columns:1fr 1fr;--row:112px">
+      <button class="key w tall" id="askNo"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M8 12h8"/></svg><span>Não, inteira</span></button>
+      <button class="key g tall" id="askYes"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>Sim, separar</span></button>
     </div></div>
 </dialog>
 
@@ -339,7 +355,7 @@ const COLORS = [['#ffffff','Branco'],['#000000','Preto'],['#e53935','Vermelho'],
   ['#43a047','Verde'],['#1e88e5','Azul'],['#8e24aa','Roxo'],['#ec407a','Rosa']];
 const MAX = 2000;      // lado maior da imagem processada, em pixels
 const MIN = 1400;      // imagem menor que isto é ampliada
-const VERSION = '11 (25/12/2026)';
+const VERSION = '12 (25/12/2026)';
 const MARGIN = 5;      // margem da folha, em mm
 const HP = 15;         // muitas HP jato de tinta não imprimem os últimos 12,7 a 14,5 mm da folha
 let PAD = 1.5;       // respiro entre a linha e a imagem, em mm
@@ -636,7 +652,7 @@ function cut(src, o, keepRaw){
   return {data:out, box:[l,t,r-l+1,b-t+1], key, light: key || (o.key && !o.remove) || !o.soft && (o.remove||already) && rim>0 && white/rim>.6 && pale/ink>.5, already, hard, raw, messy, faint:faint/brim};
 }
 
-function paint(res, tint, inv, key){
+function paint(res, tint, inv, key, photo){
   const c=document.createElement('canvas'), x=c.getContext('2d');
   c.width=res.data.width; c.height=res.data.height; x.putImageData(res.data,0,0);
   if(tint==='pb'){                          // preto e branco: o mais escuro vira preto; inv troca claro com escuro
@@ -647,7 +663,7 @@ function paint(res, tint, inv, key){
     }
     while(lo<200 && (acc+=count[lo])<n*.01) lo++;
     if(lo>=200) lo=0;
-    for(let i=0;i<d.length;i+=4) d[i]=d[i+1]=d[i+2]=(d[i]-lo)*255/(255-lo);
+    for(let i=0;i<d.length;i+=4) { const v=Math.max(0,(d[i]-lo)/(255-lo)); d[i]=d[i+1]=d[i+2]=255*(photo?v:Math.pow(v,1.6)); }
     x.putImageData(im,0,0);
   } else if(tint==='orig' && inv){          // colorido em papel branco: branco e cinza viram preto, cor continua cor
     const im=x.getImageData(0,0,c.width,c.height), d=im.data;
@@ -772,14 +788,14 @@ async function build(it, src, keepRaw){
   if(res.empty) res = cut(src, {...it, remove:false, ops:[]});   // sumiu tudo: volta a original
   if(res.empty) throw new Error('vazia');
   it.key = !!res.key || (!!it.key && !it.remove); it.light = res.light; it.hard = res.hard && !it.ops.length; it.already = res.already;
-  const full = paint(res, tintOf(it), invOf(it), it.key), [l,t,w,h] = res.box;
+  const full = paint(res, tintOf(it), invOf(it), it.key, it.how==='ia'), [l,t,w,h] = res.box;
   const c = document.createElement('canvas'); c.width=w; c.height=h;
   c.getContext('2d').drawImage(full,l,t,w,h,0,0,w,h);
   const blob = await new Promise(r=>c.toBlob(r,'image/png'));
   it.out=blob; it.outNew=true; it.mask=shrink(c); it.cutKey=''; lastRes=res; if(it===cur) cutRes=res;
   const url0=it.url; if(url0 && ![...hist,...ahead,...kept2].some(q=>q.items.some(i=>i.url===url0))) URL.revokeObjectURL(url0);
   it.url = URL.createObjectURL(blob); it.w=w; it.h=h;
-  return raw && !it.gone ? paint({data:raw}, tintOf(it), invOf(it), it.key) : full;
+  return raw && !it.gone ? paint({data:raw}, tintOf(it), invOf(it), it.key, it.how==='ia') : full;
 }
 
 /* ---------- 6. Conta da folha A4 (tudo em mm) ---------- */
@@ -1020,7 +1036,7 @@ e.setAttribute('aria-label','Colocar imagens'); e.innerHTML=`<span><svg viewBox=
   }));
   glide(old); showBar(); badge(); if(!busy) dream();
   const has=items.length>0;
-  $('tone').setAttribute('aria-pressed',cfg.tint==='orig');
+  $('tone').setAttribute('aria-pressed',items.length>0&&items.every(i=>tintOf(i)==='orig'));
   keep();
   for(const k of ['print','fresh','pdf','png','svg','clear','bAuto','tone']) $(k).disabled=!has||busy>0;
   for(const k of ['add','paint']) $(k).disabled=busy>0;
@@ -1041,8 +1057,8 @@ function glide(old){
     n.b.animate([{transformOrigin:'0 0',transform:`translate(${(o.x-n.x)*mm}px,${(o.y-n.y)*mm}px) scale(${o.w/n.w},${o.h/n.h})`},{transformOrigin:'0 0',transform:'none'}],{duration:260,easing:'ease-out'}); }
 }
 /* ---------- Imagem escolhida: tamanho direto na folha ---------- */
-let bgOpen=false, bgRef=null;
-function select(it,key){ if(bgOpen) endBg(); sel=it?{it,key}:null; render(); }
+let bgOpen=false, corOpen=false, bgRef=null;
+function select(it,key){ if(bgOpen) endBg(); if(corOpen) endCor(); sel=it?{it,key}:null; render(); }
 /* Voltar uma vez: guarda como estava antes de cada mudança */
 const sign = () => JSON.stringify(items.map(i=>[i.id,i.k,i.remove,i.raw,i.how,i.holes,i.tol,i.ops,i.bg,i.tint,i.inv,i.copies,i.blob.size]))+JSON.stringify(cfg);
 const photo = () => ({items:items.map(i=>({...i,ops:i.ops.slice()})),cfg:{...cfg},memo:{...memo},sign:sign()});
@@ -1050,7 +1066,7 @@ let kept2=[];
 function mark(){ hist.push(photo()); if(hist.length>40) hist.shift(); kept2=ahead; ahead=[]; }
 function unmark(){ if(hist.length && hist[hist.length-1].sign===sign()){ hist.pop(); ahead=kept2; } }          // nada mudou
 function travel(from,to){
-  if(bgOpen) endBg(); const h=from.pop(); if(!h) return render(); to.push(photo());
+  if(bgOpen) endBg(); if(corOpen) endCor(); const h=from.pop(); if(!h) return render(); to.push(photo());
   const now=new Map(items.map(i=>[i.id,i])), k=sel&&sel.key;
   items=h.items; items.forEach(i=>{ i.outNew=true; if(!now.has(i.id)||now.get(i.id).blob!==i.blob) i.fresh=true; });
   Object.assign(cfg,h.cfg); memo=h.memo; const it=k&&items.find(i=>i.id===+k.split('#')[0]); sel=it?{it,key:k}:null; syncUi(); render();
@@ -1077,7 +1093,7 @@ async function quick(){                     // refaz só a imagem escolhida
   if(!sel) return; if(qRun){ qAgain=true; return; }
   qRun=true; const it=sel.it; document.body.classList.toggle('think',it.remove&&it.how==='ia'&&!it.ai);
   do{ qAgain=false; if(!qPix||qPix.it!==it) qPix={it,src:await decode(it.blob)}; await build(it,qPix.src); }while(qAgain && sel && sel.it===it);
-  qRun=false; document.body.classList.remove('think'); holdSize(it,bgRef); if(it.gone) note='Ia sumir a imagem inteira, então ela voltou. Tire menos.';
+  qRun=false; document.body.classList.remove('think'); if(bgOpen) holdSize(it,bgRef); if(it.gone) note='Ia sumir a imagem inteira, então ela voltou. Tire menos.';
   render(); note=''; if(qAgain){ qAgain=false; quick(); }
 }
 const drawQ=swatches($('qBg'), [['auto','Auto']], ()=>sel?(sel.it.bg??cfg.bg):'auto', v=>{ if(sel){ sel.it.bg=v; render(); } });
@@ -1086,11 +1102,15 @@ function endBg(){ bgOpen=false; qPix=null; unmark(); }
 $('qRemove').onclick=()=>{ if(sel.it.raw) clean(sel.it); else sel.it.remove=!sel.it.remove; sel.it.raw=false; quick(); };
 $('qHow').onclick=()=>{ const it=sel.it; it.how=it.remove&&it.how==='ia'?'cor':'ia'; it.remove=true; it.raw=false; it.tol=36; $('status').textContent='Pensando…'; quick(); };
 $('qTol').oninput=e=>{ sel.it.tol=+e.target.value; sel.it.remove=true; sel.it.raw=false; quick(); };
-function drop(list){ mark(); items=items.filter(i=>!list.includes(i)); sel=null; bgOpen=false; render(); }
-$('ok').onclick=()=>{ if(bgOpen){ endBg(); render(); } else select(null); };
+function drop(list){ mark(); items=items.filter(i=>!list.includes(i)); sel=null; bgOpen=corOpen=false; render(); }
+$('bColor').onclick=()=>{ mark(); corOpen=true; drawCInk(); drawCBg(); render(); };
+function endCor(){ corOpen=false; unmark(); }
+const drawCInk=swatches($('cInk'), [['pb','Preto e branco'],['orig','Colorido']], ()=>sel?tintOf(sel.it):'pb', v=>{ if(sel){ sel.it.tint=v; quick(); } });
+const drawCBg=swatches($('cBg'), [['auto','Auto']], ()=>sel?(sel.it.bg??cfg.bg):'auto', v=>{ if(sel){ sel.it.bg=v; render(); } });
+$('ok').onclick=()=>{ if(corOpen){ endCor(); render(); } else if(bgOpen){ endBg(); render(); } else select(null); };
 const spot = () => sel && spots.get(sel.key);
 function showBar(){
-  const p=spot(); $('dkMain').hidden=!!p; $('dkPic').hidden=!p||bgOpen; $('dkBg').hidden=!p||!bgOpen; $('ok').hidden=!p; $('gear').hidden=!!p; if(!p){ sel=null; bgOpen=false; return; }
+  const p=spot(); $('dkMain').hidden=!!p; $('dkPic').hidden=!p||bgOpen||corOpen; $('dkCor').hidden=!p||!corOpen; $('dkBg').hidden=!p||!bgOpen; $('ok').hidden=!p; $('gear').hidden=!!p; if(!p){ sel=null; bgOpen=corOpen=false; return; }
   const z=cfg.fit==='sq'?Math.min(1,sel.it.k):1, r=sel.it.w/sel.it.h, W=(p.w-2*PAD)*z, H=(p.h-2*PAD)*z, w=Math.min(W,H*r);
   const f=v=>(v/10).toFixed(1).replace('.',',');
   $('bOrig').setAttribute('aria-pressed',!!sel.it.raw); if(bgOpen) showBg();
@@ -1144,7 +1164,7 @@ $('bAuto').onclick=()=>{ mark(); items.forEach(i=>i.k=1); render(); };
 $('bCrop').onclick=()=>openEditor(sel.it,sel.it.key?'piece':'crop');
 $('bDel').onclick=()=>drop([sel.it]);
 document.querySelector('.mat').addEventListener('click',()=>{ if(sel) select(null); });
-addEventListener('keydown',e=>{ if($('dlg').open||$('board').open||$('adult').open||$('again').open||e.target.tagName==='INPUT') return;
+addEventListener('keydown',e=>{ if($('dlg').open||$('board').open||$('adult').open||$('again').open||$('ask').open||e.target.tagName==='INPUT') return;
   if((e.ctrlKey||e.metaKey)&&e.key==='z'){ e.preventDefault(); $('undoAll').click(); return; } if(!sel) return;
   if(e.key==='Escape') select(null); else if(e.key==='+'||e.key==='=') resize(1.18); else if(e.key==='-') resize(1/1.18); else if(e.key==='Delete') $('bDel').click(); });
 let note='';
@@ -1158,7 +1178,7 @@ async function addFiles(files){
   for(let i=0;i<list.length;i++){
     $('status').textContent=`${i+1} de ${list.length}`;
     await new Promise(r=>setTimeout(r));
-    const it={id:nextId++, name:list[i].name||'imagem', blob:list[i], remove:true, holes:true, tol:36, ops:[], bg:null, tint:null, inv:null, copies:1, k:1};
+    const it={id:nextId++, name:list[i].name||'imagem', blob:list[i], remove:true, holes:true, tol:36, ops:[], bg:null, tint:'pb', inv:null, copies:1, k:1};
     try{ items.push(...await auto(it)); if(it.hard) hard++; }catch(e){ bad++; }
   }
   busy--; unmark();
@@ -1196,7 +1216,8 @@ function swatches(el, first, get, set, list=COLORS){
 const drawLine=swatches($('lineSw'), [], ()=>cfg.line, v=>{ cfg.line=v; render(); });
 const drawAll=swatches($('bgSw'), [['auto','Automático']], ()=>cfg.bg, v=>{ mark(); cfg.bg=v; items.forEach(i=>i.bg=null); render(); });
 const drawPaint=swatches($('tintSw'), [['pb','Preto e branco'],['orig','Colorido']], ()=>cfg.tint, v=>{ mark(); cfg.tint=v; items.forEach(i=>i.tint=null); repaint(); });
-$('tone').onclick=()=>{ if(busy) return; mark(); cfg.tint=cfg.tint==='orig'?'pb':'orig'; items.forEach(i=>i.tint=null); drawPaint(); repaint(); };
+const allColor=()=>items.length>0&&items.every(i=>tintOf(i)==='orig');
+$('tone').onclick=()=>{ if(busy) return; mark(); const to=allColor()?'pb':'orig'; items.forEach(i=>{ if(!i.raw) i.tint=to; }); repaint(); };
 $('inv').onchange=e=>{ mark(); cfg.inv=e.target.checked; items.forEach(i=>i.inv=null); repaint(); };
 async function repaint(){
   busy++; render(); $('status').textContent='Pintando…';
@@ -1332,8 +1353,7 @@ async function savePiece(x,mark,im,from){
   try{ await build(it); return it; }catch(e){ return null; }
 }
 /* Separa todos de uma vez: junta o que está perto (um logo com a frase dele) e corta cada grupo */
-async function splitAll(im,from,least){
-  const got=[];
+function groups(im, words){
   const w=im.width,h=im.height,d=im.data,G=Math.max(3,Math.round(Math.max(w,h)*.0125)),gw=Math.ceil(w/G),gh=Math.ceil(h/G),on=new Uint8Array(gw*gh), sets=[];
   for(let y=0,p=3;y<h;y++) for(let u=0;u<w;u++,p+=4) if(d[p]>90) on[((y/G)|0)*gw+((u/G)|0)]=1;
   for(let g=0;g<on.length;g++) if(on[g]===1){
@@ -1349,10 +1369,20 @@ async function splitAll(im,from,least){
     for(const z of sets){ if(z===q||z.b-z.t<=q.b-q.t) continue; const over=Math.min(q.r,z.r)-Math.max(q.l,z.l)+1, gap=Math.max(q.t-z.b,z.t-q.b); if(over>=(q.r-q.l+1)*.75&&gap<bd){ bd=gap; best=z; } }
     if(best){ best.c.push(...q.c); best.l=Math.min(best.l,q.l); best.r=Math.max(best.r,q.r); best.t=Math.min(best.t,q.t); best.b=Math.max(best.b,q.b); sets.splice(sets.indexOf(q),1); }
   }
+  // na pergunta automática: letras da mesma palavra e desenho dentro de desenho são um só
+  for(let again=words;again;){ again=false;
+    for(let a=0;a<sets.length&&!again;a++) for(let b=0;b<sets.length&&!again;b++){ if(a===b) continue; const p=sets[a],q=sets[b], hp=p.b-p.t+1,hq=q.b-q.t+1;
+      const inside=q.l>=p.l&&q.r<=p.r&&q.t>=p.t&&q.b<=p.b, line=Math.min(p.b,q.b)-Math.max(p.t,q.t)+1>=Math.min(hp,hq)*.5, gap=Math.max(p.l,q.l)-Math.min(p.r,q.r)-1;
+      if(inside||(line&&gap<=Math.max(1,Math.min(hp,hq)*.3))){ p.c.push(...q.c); p.l=Math.min(p.l,q.l); p.r=Math.max(p.r,q.r); p.t=Math.min(p.t,q.t); p.b=Math.max(p.b,q.b); sets.splice(b,1); again=true; }
+    } }
   sets.sort((a,b)=>b.c.length-a.c.length); const keepers=sets.filter(q=>q.c.length>gw*gh*.0012).slice(0,30).sort((a,b)=>a.t-b.t||a.l-b.l);
-  if(keepers.length>=least) for(const q of keepers){
+  return keepers.map(q=>({c:q.c,G,gw,mark:[[q.l*G/w,q.t*G/h],[Math.min(1,(q.r+1)*G/w),q.t*G/h],[Math.min(1,(q.r+1)*G/w),Math.min(1,(q.b+1)*G/h)],[q.l*G/w,Math.min(1,(q.b+1)*G/h)]]}));
+}
+async function splitAll(im,from,least,sets){
+  const got=[], w=im.width, h=im.height; sets=sets||groups(im);
+  if(sets.length>=least) for(const q of sets){ const {G,gw}=q;
     const c=document.createElement('canvas'); c.width=w; c.height=h; const x=c.getContext('2d'); for(const g of q.c) x.fillRect((g%gw)*G,((g/gw)|0)*G,G,G);
-    const L=q.l*G/w,A=q.t*G/h,R=Math.min(1,(q.r+1)*G/w),B=Math.min(1,(q.b+1)*G/h); const one=await savePiece(x,[[L,A],[R,A],[R,B],[L,B]],im,from); if(one) got.push(one);
+    const one=await savePiece(x,q.mark,im,from); if(one) got.push(one);
   }
   return got;
 }
@@ -1361,15 +1391,8 @@ $('allPieces').onclick=async()=>{
   items=items.filter(i=>!made.includes(i)); made=await splitAll(im,cur,2); items.push(...made);
   running=false; document.body.classList.remove('think'); drawMarks(); showEd(); if(!made.length) $('edHint').textContent='Aqui só tem um desenho';
 };
-/* Botão Separar: direto na folha */
-$('bSplit').onclick=async()=>{
-  const it=sel.it; if(busy) return; mark(); busy++; render(); await new Promise(q=>setTimeout(q,40)); let got=[];
-  try{ if(it.raw) clean(it); await build(it); got=await splitAll(lastRes.data,it,2); }catch(e){}
-  busy--; if(got.length>1){ const p=items.indexOf(it); items.splice(p,1,...got); sel=null; } else note='Aqui só tem um desenho';
-  unmark(); render(); note='';
-};
 /* Botão Original: a imagem como veio. Fica guardada até a imagem sair da folha. Apertar de novo refaz o automático */
-function clean(it){ Object.assign(it,{raw:false,remove:true,holes:true,how:null,tol:36,ops:[],tint:null,inv:null,bg:null}); }
+function clean(it){ Object.assign(it,{raw:false,remove:true,holes:true,how:null,tol:36,ops:[],tint:'pb',inv:null,bg:null}); }
 $('bOrig').onclick=async()=>{
   const it=sel.it, key=sel.key; if(busy) return; mark(); busy++; render(); await new Promise(q=>setTimeout(q,40));
   if(it.raw){                               // refaz o automático
@@ -1383,7 +1406,19 @@ $('bOrig').onclick=async()=>{
   busy--; render();
 };
 /* Coloca uma imagem do jeito automático: tira o fundo e, se for tela com vários logos, já separa */
-async function auto(it){ await build(it); if(!it.key) return [it]; const got=await splitAll(lastRes.data,it,4); return got.length?got:[it]; }
+async function auto(it){
+  const full=await build(it); if(it.later||it.how==='ia') return [it];
+  const im=lastRes.data, sets=groups(im,true); if(sets.length<2 || !await askSplit(it,full,sets)) return [it];
+  const got=await splitAll(im,it,2,sets); return got.length>1?got:[it];
+}
+/* Mostra o recorte pronto e pergunta. Não (ou fechar) = fica inteira, só sem o fundo */
+function askSplit(it,full,sets){
+  const c=$('askCv'), q=Math.min(1,900/Math.max(full.width,full.height)); c.width=Math.round(full.width*q); c.height=Math.round(full.height*q);
+  const x=c.getContext('2d'); x.fillStyle=bgOf(it); x.fillRect(0,0,c.width,c.height); x.imageSmoothingQuality='high'; x.drawImage(full,0,0,c.width,c.height);
+  $('askMk').innerHTML=sets.map(g=>`<polygon points="${g.mark.map(p=>p.join()).join(' ')}"/>`).join('');
+  $('askTxt').textContent=`Achei ${sets.length} desenhos. Separar?`; tell($('askTxt').textContent);
+  return new Promise(ok=>{ let yes=false; $('askYes').onclick=()=>{ yes=true; $('ask').close(); }; $('askNo').onclick=()=>$('ask').close(); $('ask').onclose=()=>ok(yes); $('ask').showModal(); });
+}
 /* Botão Novo */
 $('fresh').onclick=()=>$('again').showModal(); $('agNo').onclick=()=>$('again').close();
 $('agYes').onclick=()=>{ $('again').close(); mark(); items=[]; sel=null; render(); };
@@ -1587,7 +1622,7 @@ let store=null, kept=new Set(), keptSrc=new Set(), timer;
 const tx=(mode,job)=>new Promise((ok,no)=>{ const t=store.transaction('f',mode), q=job(t.objectStore('f')); t.oncomplete=()=>ok(q&&q.result); t.onerror=t.onabort=()=>no(t.error); });
 function keep(){ if(!store) return; clearTimeout(timer); timer=setTimeout(writeAll,400); }
 function writeAll(){
-  const now=new Set(items.map(i=>i.id)), meta={v:11,memo:{key:memo.key,set:memo.set,tree:memo.tree},cfg:{...cfg},items:items.map(({id,name,how,ai,remove,holes,tol,ops,bg,tint,inv,copies,k,w,h,light,hard,mask,later,key,orig,raw})=>({id,name,how,ai,remove,holes,tol,ops,bg,tint,inv,copies,k,w,h,light,hard,mask,later,key,raw,orig:orig&&{id:orig.id,name:orig.name}}))};
+  const now=new Set(items.map(i=>i.id)), meta={v:12,memo:{key:memo.key,set:memo.set,tree:memo.tree},cfg:{...cfg},items:items.map(({id,name,how,ai,remove,holes,tol,ops,bg,tint,inv,copies,k,w,h,light,hard,mask,later,key,orig,raw})=>({id,name,how,ai,remove,holes,tol,ops,bg,tint,inv,copies,k,w,h,light,hard,mask,later,key,raw,orig:orig&&{id:orig.id,name:orig.name}}))};
   return tx('readwrite',f=>{
     f.put(meta,'meta');
     for(const i of items) if(!kept.has(i.id)||i.fresh){ f.put(i.blob,i.id); i.fresh=false; }
@@ -1609,7 +1644,7 @@ async function wake(){
   try{
     const db=await new Promise((ok,no)=>{ const q=indexedDB.open('folha-de-logos',1); q.onupgradeneeded=()=>q.result.createObjectStore('f'); q.onsuccess=()=>ok(q.result); q.onerror=()=>no(q.error); });
     store=db; const meta=await tx('readonly',f=>f.get('meta')); store=null;
-    if(meta && meta.v!==11) meta.items.forEach(m=>{ m.mask=null; });      // recorte mudou: refaz uma vez
+    if(meta && meta.v!==12){ meta.cfg.tint='pb'; meta.items.forEach(m=>{ m.mask=null; if(m.tint==null) m.tint='pb'; }); }      // regra nova: refaz uma vez
     if(meta && !items.length){
       if('squares' in meta.cfg){ meta.cfg.lines=meta.cfg.squares?'box':'none'; delete meta.cfg.squares; }
       Object.assign(cfg,meta.cfg); syncUi();
