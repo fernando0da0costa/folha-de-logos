@@ -55,10 +55,21 @@ svg{fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-l
 .page:has(.sel),.page:has(.move){overflow:visible}
 .grip{position:absolute;right:-36px;bottom:-36px;width:72px;height:72px;touch-action:none;cursor:nwse-resize}
 .grip::after{content:"";position:absolute;inset:17px;border-radius:50%;background:#fff;border:7px solid var(--pick)}
-.empty{position:absolute;inset:0;border:0;background:none;display:grid;place-items:center;color:#8fb5ab}
-.empty svg{width:46%;stroke-width:1.5}
+.empty{position:absolute;inset:0;border:0;background:none;display:grid;place-items:center;padding:8%}
+.empty>span{display:flex;flex-direction:column;align-items:center;gap:10px;background:var(--y);color:#1d1a12;border-radius:28px;padding:26px 22px;width:min(100%,290px);font-weight:800;font-size:22px;line-height:1.2;box-shadow:0 5px 0 #d9a800;animation:chama 1.8s ease-in-out infinite}
+.empty svg{width:92px;height:92px;stroke-width:2}
+.empty:active>span{transform:translateY(4px);box-shadow:0 1px 0 #d9a800;animation:none}
+@keyframes chama{50%{transform:scale(1.05)}}
+/* aviso de trabalho: a folha continua nítida e aparece uma rodinha */
+#wait{display:none;position:fixed;left:50%;top:42%;transform:translate(-50%,-50%);z-index:9;background:#fff;border-radius:26px;padding:22px 28px;box-shadow:0 8px 30px #0d4f4755;font-weight:800;font-size:20px;flex-direction:column;align-items:center;gap:14px}
+#wait i{width:64px;height:64px;border-radius:50%;border:9px solid var(--rule);border-top-color:var(--pick);animation:roda 1s linear infinite}
+@keyframes roda{to{transform:rotate(360deg)}}
+body.busy #wait,body.think #wait{display:flex}body.busy .empty{visibility:hidden}
+body.busy .key:disabled,body.busy .ic:disabled{opacity:1}
+/* folha vazia: só o que dá para usar */
+body.none #tone,body.none #print{display:none}body.none .keys.main .key{grid-row:span 2;flex-direction:column;font-size:21px}body.none .keys.main .key svg{width:56px;height:56px}
+#undoAll:disabled,body.busy #undoAll:disabled{visibility:hidden}
 body.drag .page{outline:6px solid var(--y)}
-body.busy #sheets{opacity:.55}
 
 /* botões grandes com desenho */
 #dock{background:var(--panel);padding:10px 12px calc(10px + env(safe-area-inset-bottom));box-shadow:0 -2px 12px #0d4f4722}
@@ -149,11 +160,11 @@ dialog.full{width:100vw;height:100dvh;max-width:none;max-height:none;border-radi
   .sw.ink{display:flex}.sw.ink>*{width:50px}.six{max-width:760px;width:calc(100% - 24px);align-self:center}.four4{max-width:560px;width:calc(100% - 24px);align-self:center}
 }
 @media (max-height:640px) and (min-aspect-ratio:1/1){:root{--row:clamp(58px,17dvh,90px)}.keys.main{grid-template-columns:1fr 1fr}.bd{gap:6px}.bdTools button{min-height:50px}.dots,.dots button{height:44px}}
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}.empty>span{animation:none}#wait i{animation-duration:3s}}
 
 @media print{
   html,body{display:block;height:auto;overflow:visible;background:#fff!important}
-  #topBar,#dock,dialog,.empty,.grip{display:none!important}
+  #topBar,#dock,dialog,.empty,.grip,#wait{display:none!important}
   .mat{display:block;padding:0;background:none;overflow:visible}
   #sheets{--mm:1mm!important;display:block;margin:0;opacity:1!important}
   .tile{outline:0!important}
@@ -166,7 +177,7 @@ dialog.full{width:100vw;height:100dvh;max-width:none;max-height:none;border-radi
 </head>
 <body>
 <header class="top" id="topBar"><button class="ic" id="undoAll" aria-label="Voltar uma vez"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5L3 10l5 5"/><path d="M3 10h11a6 6 0 0 1 0 12h-3" transform="translate(0 -1.500)"/></svg></button><button class="ic" id="redoAll" aria-label="Ir para a frente" hidden style="transform:scaleX(-1)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5L3 10l5 5"/><path d="M3 10h11a6 6 0 0 1 0 12h-3" transform="translate(0 -1.500)"/></svg></button><p id="status" role="status"></p><button class="ic soft" id="gear" aria-label="Área do adulto. Segure para abrir"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.200"/><path d="M12 2.500v3M12 18.500v3M2.500 12h3M18.500 12h3M5.300 5.300l2.100 2.100M16.600 16.600l2.100 2.100M18.700 5.300l-2.100 2.100M7.400 16.600l-2.100 2.100"/></svg></button><button class="ic yes" id="ok" aria-label="Pronto" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13l5 5L20 6"/></svg></button></header>
-<main class="mat" id="mat"><div id="sheets"></div></main>
+<main class="mat" id="mat"><div id="sheets"></div><div id="wait" aria-hidden="true"><i></i><span>Preparando…</span></div></main>
 <nav id="dock">
   <div class="keys main" id="dkMain">
     <button class="key y" id="add" ><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.8"/><path d="M4 18l5-5 4 4 3-3 4 4"/></svg><span>Imagens</span></button>
@@ -313,7 +324,7 @@ const COLORS = [['#ffffff','Branco'],['#000000','Preto'],['#e53935','Vermelho'],
   ['#43a047','Verde'],['#1e88e5','Azul'],['#8e24aa','Roxo'],['#ec407a','Rosa']];
 const MAX = 2000;      // lado maior da imagem processada, em pixels
 const MIN = 1400;      // imagem menor que isto é ampliada
-const VERSION = '6 (25/12/2026)';
+const VERSION = '7 (25/12/2026)';
 const MARGIN = 5;      // margem da folha, em mm
 const HP = 15;         // muitas HP jato de tinta não imprimem os últimos 12,7 a 14,5 mm da folha
 let PAD = 1.5;       // respiro entre a linha e a imagem, em mm
@@ -889,7 +900,7 @@ function render(){
   const cs = getComputedStyle(box.parentElement);
   const pad = parseFloat(cs.paddingLeft)*2, mat = box.parentElement;
   box.style.setProperty('--mm', Math.max(.5,Math.min((mat.clientWidth-pad)/L.pw, (mat.clientHeight-pad)/L.ph))+'px');
-  box.classList.toggle('many',L.pages.length>1); document.body.classList.toggle('busy',busy>0);
+  box.classList.toggle('many',L.pages.length>1); document.body.classList.toggle('busy',busy>0); document.body.classList.toggle('none',!items.length);
   box.style.setProperty('--pw',L.pw); box.style.setProperty('--ph',L.ph);
   box.style.setProperty('--p',cfg.lines==='box'?PAD-.5:PAD); box.style.setProperty('--line',cfg.line);
   const seen=new Map(); const old=spots; spots=new Map(); if(sel && !items.includes(sel.it)) sel=null;
@@ -910,7 +921,7 @@ function render(){
     }
     if(!tiles.length){
       const e=document.createElement('button'); e.className='empty'; e.type='button';
-e.setAttribute('aria-label','Colocar imagens'); e.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.8"/><path d="M4 18l5-5 4 4 3-3 4 4"/></svg>`;
+e.setAttribute('aria-label','Colocar imagens'); e.innerHTML=`<span><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.8"/><path d="M4 18l5-5 4 4 3-3 4 4"/></svg>Toque aqui para colocar imagens</span>`;
       e.onclick=()=>$('file').click(); pg.append(e);
     }
     return pg;
@@ -972,9 +983,9 @@ function showBg(){ const it=sel.it; $('qRemove').setAttribute('aria-pressed',it.
 let qRun=false, qAgain=false, qPix=null;
 async function quick(){                     // refaz só a imagem escolhida
   if(!sel) return; if(qRun){ qAgain=true; return; }
-  qRun=true; const it=sel.it;
+  qRun=true; const it=sel.it; document.body.classList.toggle('think',it.remove&&it.how==='ia'&&!it.ai);
   do{ qAgain=false; if(!qPix||qPix.it!==it) qPix={it,src:await decode(it.blob)}; await build(it,qPix.src); }while(qAgain && sel && sel.it===it);
-  qRun=false; holdSize(it,bgRef); if(it.gone) note='Ia sumir a imagem inteira, então ela voltou. Tire menos.';
+  qRun=false; document.body.classList.remove('think'); holdSize(it,bgRef); if(it.gone) note='Ia sumir a imagem inteira, então ela voltou. Tire menos.';
   render(); note=''; if(qAgain){ qAgain=false; quick(); }
 }
 const drawQ=swatches($('qBg'), [['auto','Auto']], ()=>sel?(sel.it.bg??cfg.bg):'auto', v=>{ if(sel){ sel.it.bg=v; render(); } });
