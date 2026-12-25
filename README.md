@@ -14,7 +14,8 @@ Os botões têm desenho grande. **Voltar** fica sempre em cima à esquerda e **P
 - **Imprimir ou salvar:** imprime em A4, salva em PDF ou imagem, ou guarda a folha em **Minhas folhas** para editar depois. As folhas guardadas ficam só no aparelho.
 - **Otimizar** (em cima): refaz com mais nitidez. Na folha, melhora todas; com uma imagem escolhida, só ela.
 - **Novo:** apaga tudo e começa outra folha. Pergunta antes.
-- **Tocar numa imagem:** menor, maior, pintar, cortar, fundo, cor, original e tirar.
+- **Tocar numa imagem:** menor, maior, pintar, cortar, fundo, cor, original, virar carta e tirar.
+- **Virar carta:** faz uma carta de coleção de 63 × 88 mm com aquela imagem. Nome, tipo, vida, golpes e descrição são sorteados e não se repetem. Cabem 9 por folha A4. O botão **Cartas**, em cima, mostra quantas já tem, imprime, salva e limpa. É separado da folha normal.
 - **Arrastar uma imagem em cima da outra:** troca as duas de lugar.
 
 A folha fica guardada no aparelho ao fechar a página.
