@@ -312,7 +312,7 @@ const COLORS = [['#ffffff','Branco'],['#000000','Preto'],['#e53935','Vermelho'],
   ['#43a047','Verde'],['#1e88e5','Azul'],['#8e24aa','Roxo'],['#ec407a','Rosa']];
 const MAX = 2000;      // lado maior da imagem processada, em pixels
 const MIN = 1400;      // imagem menor que isto é ampliada
-const VERSION = '4 (25/12/2026)';
+const VERSION = '5 (25/12/2026)';
 const MARGIN = 5;      // margem da folha, em mm
 const HP = 15;         // muitas HP jato de tinta não imprimem os últimos 12,7 a 14,5 mm da folha
 let PAD = 1.5;       // respiro entre a linha e a imagem, em mm
@@ -653,7 +653,7 @@ function outline(it,wmm){                   // caminho SVG em mm, com a origem n
 }
 let memo = {key:'', set:'', tree:null, tiles:null};
 function shares(list){                      // área desejada de cada imagem, em mm² (k = tamanho pedido)
-  const [W,H]=area(), t=list.reduce((x,i)=>x+i.k*i.k,0);
+  const [W,H]=area(), t=Math.max(1,list.reduce((x,i)=>x+i.k*i.k,0));
   return list.map(i=>i.k*i.k/t*W*H*.9);
 }
 function packTree(list, W, H, g){
@@ -726,7 +726,7 @@ function packTree(list, W, H, g){
   const tiles=[], put=(x,X,Y)=>{
     if(x<n){
       let cw=w[x], ch=h[x]; const f=Math.sqrt(goal[x]/((cw-P)*(ch-P)));
-      if(list[x].k<1 && f<.97){ cw=(cw-P)*f+P; ch=(ch-P)*f+P; }    // pediu pequena: respeita
+      if(list[x].k!==1 && f<.99){ cw=(cw-P)*f+P; ch=(ch-P)*f+P; }    // tamanho escolhido: não passa dele
       tiles[x]={it:list[x], x:X+(w[x]-cw)/2, y:Y+(h[x]-ch)/2, w:cw, h:ch}; return;
     }
     put(L[x],X,Y); if(op[x]) put(R[x],X,Y+h[L[x]]+g); else put(R[x],X+w[L[x]]+g,Y);
@@ -845,7 +845,7 @@ function glide(old){
     n.b.animate([{transformOrigin:'0 0',transform:`translate(${(o.x-n.x)*mm}px,${(o.y-n.y)*mm}px) scale(${o.w/n.w},${o.h/n.h})`},{transformOrigin:'0 0',transform:'none'}],{duration:260,easing:'ease-out'}); }
 }
 /* ---------- Imagem escolhida: tamanho direto na folha ---------- */
-let bgOpen=false, bgSign='';
+let bgOpen=false, bgRef=null;
 function select(it,key){ if(bgOpen) endBg(); sel=it?{it,key}:null; render(); }
 /* Voltar uma vez: guarda como estava antes de cada mudança */
 const sign = () => JSON.stringify(items.map(i=>[i.id,i.k,i.remove,i.holes,i.tol,i.ops,i.bg,i.tint,i.inv,i.copies,i.blob.size]))+JSON.stringify(cfg);
@@ -881,11 +881,11 @@ async function quick(){                     // refaz só a imagem escolhida
   if(!sel) return; if(qRun){ qAgain=true; return; }
   qRun=true; const it=sel.it;
   do{ qAgain=false; if(!qPix||qPix.it!==it) qPix={it,src:await decode(it.blob)}; await build(it,qPix.src); }while(qAgain && sel && sel.it===it);
-  qRun=false; if(it.gone) note='Ia sumir a imagem inteira, então ela voltou. Tire menos.';
+  qRun=false; holdSize(it,bgRef); if(it.gone) note='Ia sumir a imagem inteira, então ela voltou. Tire menos.';
   render(); note=''; if(qAgain){ qAgain=false; quick(); }
 }
 const drawQ=swatches($('qBg'), [['auto','Auto']], ()=>sel?(sel.it.bg??cfg.bg):'auto', v=>{ if(sel){ sel.it.bg=v; render(); } });
-$('bBg').onclick=()=>{ mark(); bgOpen=true; render(); };
+$('bBg').onclick=()=>{ mark(); bgRef=scaleOf(sel.it); bgOpen=true; render(); };
 function endBg(){ bgOpen=false; qPix=null; unmark(); }
 $('qRemove').onclick=()=>{ sel.it.remove=!sel.it.remove; quick(); };
 $('qTol').oninput=e=>{ sel.it.tol=+e.target.value; sel.it.remove=true; quick(); };
@@ -899,23 +899,34 @@ function showBar(){
   if(bgOpen) showBg();
   $('sheets').dataset.dim=`${f(w)} × ${f(w/r)} cm`;
 }
+/* Dá à imagem a área pedida (mm²); as outras dividem o que sobra */
+function setArea(it,a){
+  const [W,H]=area(), c=it.copies, rest=items.reduce((s,i)=>s+(i===it?0:i.copies*i.k*i.k),0), q=Math.max(.0005,Math.min(.94/c,a/(W*H*.9)));
+  let k2=rest?q*rest/(1-q*c):q; if(rest+c*k2<1) k2=q;
+  it.k=Math.sqrt(k2); if(it.k===1) it.k=.9999;
+}
+/* Cortar ou mexer no fundo não muda a escala: o desenho continua do mesmo tamanho no papel */
+function scaleOf(it){ const t=lastLayout.pages.flat().find(q=>q.it===it); return t&&{mm:picIn(t).w/it.w,w:it.w,h:it.h}; }
+function holdSize(it,ref){
+  if(!ref||!cfg.auto||cfg.fit!=='max'||(Math.abs(it.w/ref.w-1)<.015&&Math.abs(it.h/ref.h-1)<.015)) return;
+  const want=it.w*it.h*ref.mm*ref.mm; let ask=want, best=0, bk=it.k;
+  for(let t=0;t<5;t++){                     // procura o encaixe mais perto do tamanho que ela tinha
+    setArea(it,ask); const n=layout().pages[0].find(q=>q.it===it), now=(n.w-2*PAD)*(n.h-2*PAD), fit=Math.min(now/want,want/now);
+    if(fit>best){ best=fit; bk=it.k; } if(fit>.9) break; ask*=now<want?1.25:.85;
+  }
+  it.k=bk;
+}
 function resize(f){                         // f = quantas vezes maior (1.2) ou menor (.8) no lado
   mark(); const it=sel.it, p=spot(), before=(p.w-2*PAD)*(p.h-2*PAD), k0=it.k;
   if(cfg.fit==='sq') it.k=Math.max(.2,Math.min(1,Math.min(1,it.k)*f));
   else if(!cfg.auto) it.k=Math.max(.1,Math.min(20,Math.min(it.k,(p.h-2*PAD)/cfg.size)*f));
   else {
-    // converte a área pedida em peso, contando que as outras dividem o que sobra
-    const [W,H]=area(), T=W*H*.9, rest=items.reduce((s,i)=>s+(i===it?0:i.copies*i.k*i.k),0);
-    if(!rest && it.copies===1){ it.k=Math.max(.1,Math.min(1,it.k*f)); if(f<1&&k0===1) it.k=Math.sqrt(before/T)*f; }
-    else {
-      const set=a=>{ const s=Math.max(.0005,Math.min(.94/it.copies,a/T)); it.k=rest?Math.sqrt(s*rest/(1-s*it.copies)):1; if(it.k===1) it.k=1.0001; };
-      let ask=before*f*f; set(ask);
-      for(let t=0;t<4;t++){                 // confere se mudou para o lado certo; senão pede mais
-        const key=sel.key, L=layout(), n=L.pages[0].filter(q=>q.it===it)[+key.split('#')[1]]; if(!n) break;
-        const now=(n.w-2*PAD)*(n.h-2*PAD);
-        if(f>1 ? now>before*1.04 : now<before*.96) break;
-        ask*=f>1?1.35:.75; set(ask); if(t===3) it.k=k0;
-      }
+    let ask=before*f*f; setArea(it,ask);
+    for(let t=0;t<4;t++){                   // confere se mudou para o lado certo; senão pede mais
+      const n=layout().pages[0].filter(q=>q.it===it)[+sel.key.split('#')[1]]; if(!n) break;
+      const now=(n.w-2*PAD)*(n.h-2*PAD);
+      if(f>1 ? now>before*1.04 : now<before*.97) break;
+      ask*=f>1?1.2:.85; setArea(it,ask); if(t===3) it.k=k0;
     }
   }
   const same=Math.abs(it.k-k0)<1e-6; if(same){ note=f>1?'Já está bem grande!':'Já está bem pequena!'; unmark(); }
@@ -931,7 +942,7 @@ function grip(b,it,w,h){
   };
   return g;
 }
-$('bigger').onclick=()=>resize(1.25); $('smaller').onclick=()=>resize(1/1.25);
+$('bigger').onclick=()=>resize(1.2); $('smaller').onclick=()=>resize(1/1.2);
 $('bAuto').onclick=()=>{ mark(); items.forEach(i=>i.k=1); render(); };
 $('bCrop').onclick=()=>openEditor(sel.it,'crop');
 $('bDel').onclick=()=>drop([sel.it]);
@@ -1022,9 +1033,10 @@ document.addEventListener('click',e=>{ const b=e.target.closest('button'); if(b&
 /* ---------- 9. Ajuste de uma imagem ---------- */
 const drawBg=swatches($('eBg'), [['auto','Automático']], ()=>cur?(cur.bg??cfg.bg):'auto', v=>{ if(cur){ cur.bg=v; showEd(); } });
 const drawTint=swatches($('eTint'), [['pb','Preto e branco'],['orig','Colorido']], ()=>cur?tintOf(cur):'pb', v=>{ if(cur){ cur.tint=v; redo(); } });
+let edRef=null;
 async function openEditor(it,mode){
   if(busy) return;
-  mark(); busy++; cur=it; made=[]; $('eMore').hidden=true; drawMarks(); work=await decode(it.blob,mode==='piece'?2600:MAX); busy--; drawBg(); drawTint(); $('dlg').showModal(); await setTool(mode);
+  mark(); edRef=scaleOf(it); busy++; cur=it; made=[]; $('eMore').hidden=true; drawMarks(); work=await decode(it.blob,mode==='piece'?2600:MAX); busy--; drawBg(); drawTint(); $('dlg').showModal(); await setTool(mode);
 }
 function setTool(t){
   tool=t; for(const b of $('tools').children) b.setAttribute('aria-pressed',b.dataset.t===t);
@@ -1132,7 +1144,7 @@ $('eDel').onclick=()=>{ items=items.filter(i=>i!==cur); sel=null; $('dlg').close
 $('eGear').onclick=()=>{ $('eMore').hidden=!$('eMore').hidden; fitCv(); };
 $('eOk').onclick=()=>$('dlg').close();
 $('dlg').onclose=()=>{
-  work=qPix=cutRes=null; const n=made.length, big=cur; made=[]; cur=null;
+  work=qPix=cutRes=null; const n=made.length, big=cur; if(!n) holdSize(big,edRef); made=[]; cur=null;
   if(n){ items=items.filter(i=>i!==big); sel=null; }            // a imagem grande sai; o botão de voltar traz de novo
   unmark(); render();
 };
