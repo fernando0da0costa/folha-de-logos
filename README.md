@@ -8,7 +8,7 @@ Página para criança montar uma folha A4 com imagens e desenhos e imprimir. Tir
 
 Os botões têm desenho grande. **Voltar** fica sempre em cima à esquerda e **Pronto** (verde) sempre em cima à direita.
 
-- **Imagens:** escolhe quantas quiser. O fundo sai sozinho e tudo se encaixa na folha.
+- **Imagens:** escolhe quantas quiser. O fundo sai sozinho e tudo se encaixa na folha. Cabem 10 imagens por folha; os recortes de uma imagem não contam.
 - **Desenhar:** lápis, balde, borracha, reta, quadrado e círculo.
 - **Cores:** troca a folha toda entre preto e branco e colorido.
 - **Imprimir ou salvar:** imprime em A4, salva em PDF ou imagem, ou guarda a folha em **Minhas folhas** para editar depois. As folhas guardadas ficam só no aparelho.
