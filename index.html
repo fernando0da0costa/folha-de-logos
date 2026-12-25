@@ -318,7 +318,7 @@ dialog.full{width:100vw;height:100dvh;max-width:none;max-height:none;border-radi
         <input type="range" id="eTol" min="5" max="150" step="1">
       </div>
       <div class="group"><span class="lab">Cor do fundo</span><div class="sw" id="eBg"></div></div>
-      <label class="switch" id="eInvBox">Inverter preto e branco <input type="checkbox" id="eInv"></label>
+      <label class="switch" id="eInvBox">Trocar claro com escuro <input type="checkbox" id="eInv"></label>
       <div class="group"><span class="lab">Cor do logo</span><div class="sw" id="eTint"></div></div>
       <div class="group">
         <div class="step"><span>Quantas vezes</span><div><button id="less" aria-label="Menos">−</button><output id="copies"></output><button id="more" aria-label="Mais">+</button></div></div>
@@ -339,7 +339,7 @@ const COLORS = [['#ffffff','Branco'],['#000000','Preto'],['#e53935','Vermelho'],
   ['#43a047','Verde'],['#1e88e5','Azul'],['#8e24aa','Roxo'],['#ec407a','Rosa']];
 const MAX = 2000;      // lado maior da imagem processada, em pixels
 const MIN = 1400;      // imagem menor que isto é ampliada
-const VERSION = '10 (25/12/2026)';
+const VERSION = '11 (25/12/2026)';
 const MARGIN = 5;      // margem da folha, em mm
 const HP = 15;         // muitas HP jato de tinta não imprimem os últimos 12,7 a 14,5 mm da folha
 let PAD = 1.5;       // respiro entre a linha e a imagem, em mm
@@ -423,7 +423,13 @@ function isNight(d,w,h){
     const i=(y*w+x)*4, v=Math.max(d[i],d[i+1],d[i+2]); all++; if(v<75) dark++; else if(v>120) lit++;
     if(x<st*2||y<st*2||x>=w-st*2||y>=h-st*2){ ring++; if(v<75) rd++; }
   }
-  return dark/all>.7 && rd/ring>.96 && lit/all>.002;
+  if(!(dark/all>.7 && rd/ring>.96 && lit/all>.002)) return false;
+  // letra tem beirada seca; foto tem meio-tom macio. Muito meio-tom = foto, vai para a IA
+  const g=Math.max(2,Math.round(Math.max(w,h)/350)), V=(x,y)=>{ const i=(y*w+x)*4; return Math.max(d[i],d[i+1],d[i+2]); }; let soft=0, art=0;
+  for(let y=g;y<h-g;y+=2) for(let x=g;x<w-g;x+=2){ const v=V(x,y); if(v<80) continue; art++;
+    if(v<205 && Math.abs(V(x+g,y)-v)<22 && Math.abs(V(x-g,y)-v)<22 && Math.abs(V(x,y+g)-v)<22 && Math.abs(V(x,y-g)-v)<22) soft++; }
+  isNight.soft=soft/art;
+  return soft/art<.035;
 }
 function glow(s,d,w,h,tol){
   const S=Math.max(3,Math.round(Math.max(w,h)/160)), gw=Math.ceil(w/S), gh=Math.ceil(h/S), G=gw*gh;
@@ -616,17 +622,18 @@ function cut(src, o, keepRaw){
   }
 
   /* 5. Recorte da sobra e teste "o contorno é branco?" */
-  let l=w,t=h,r=-1,b=-1,rim=0,white=0;
+  let l=w,t=h,r=-1,b=-1,rim=0,white=0,ink=0,pale=0;
   for(let y=0,p=0;y<h;y++) for(let x=0;x<w;x++,p++){
     if(d[p*4+3]<20) continue;
     if(x<l)l=x; if(x>r)r=x; if(y<t)t=y; if(y>b)b=y;
+    ink++; if(Math.min(d[p*4],d[p*4+1],d[p*4+2])>195) pale++;
     const open = q => d[q*4+3]<20;
     if(d[p*4+3]>120 && ((x&&open(p-1))||(x<w-1&&open(p+1))||(y&&open(p-w))||(y<h-1&&open(p+w)))){
       rim++; if(Math.min(d[p*4],d[p*4+1],d[p*4+2])>205) white++;
     }
   }
   if(r<0) return {empty:true, already, hard, raw, messy, faint:faint/brim};
-  return {data:out, box:[l,t,r-l+1,b-t+1], key, light: key || (o.key && !o.remove) || !o.soft && (o.remove||already) && rim>0 && white/rim>.6, already, hard, raw, messy, faint:faint/brim};
+  return {data:out, box:[l,t,r-l+1,b-t+1], key, light: key || (o.key && !o.remove) || !o.soft && (o.remove||already) && rim>0 && white/rim>.6 && pale/ink>.5, already, hard, raw, messy, faint:faint/brim};
 }
 
 function paint(res, tint, inv, key){
@@ -642,12 +649,20 @@ function paint(res, tint, inv, key){
     if(lo>=200) lo=0;
     for(let i=0;i<d.length;i+=4) d[i]=d[i+1]=d[i+2]=(d[i]-lo)*255/(255-lo);
     x.putImageData(im,0,0);
-  } else if(tint!=='orig'){ x.globalCompositeOperation='source-in'; x.fillStyle=tint; x.fillRect(0,0,c.width,c.height); }
+  } else if(tint==='orig' && inv){          // colorido em papel branco: branco e cinza viram preto, cor continua cor
+    const im=x.getImageData(0,0,c.width,c.height), d=im.data;
+    for(let i=0;i<d.length;i+=4){
+      if(!d[i+3]) continue; const R=d[i],G=d[i+1],B=d[i+2], mx=Math.max(R,G,B), mn=Math.min(R,G,B);
+      const t=Math.max(0,Math.min(1,((mx-mn)/(mx||1)-.42)/.2)), f=Math.min(1,165/(.299*R+.587*G+.114*B+1)), v=(255-mx)*.8;     // t: 0 = sem cor, 1 = cor viva
+      d[i]=v+(R*f-v)*t; d[i+1]=v+(G*f-v)*t; d[i+2]=v+(B*f-v)*t;
+    }
+    x.putImageData(im,0,0);
+  } else if(tint[0]==='#'){ x.globalCompositeOperation='source-in'; x.fillStyle=tint; x.fillRect(0,0,c.width,c.height); }
   return c;
 }
 const isLight = hex => Math.min(...[1,3,5].map(i=>parseInt(hex.substr(i,2),16)))>205;
 const tintOf = it => it.tint ?? cfg.tint;
-const invOf = it => tintOf(it)==='pb' && (it.inv ?? (cfg.inv && it.light));   // padrão: só logo branco inverte
+const invOf = it => tintOf(it)[0]!=='#' && (it.inv ?? (cfg.inv && it.light));   // padrão: só desenho claro inverte
 function bgOf(it){
   const b = it.bg ?? cfg.bg, t = tintOf(it);
   if(b!=='auto') return b;
@@ -1243,7 +1258,7 @@ function showCrop(q){ const x=$('crop'); x.style.left=q[0]*100+'%'; x.style.top=
 function showEd(){
   fitCv(); $('crop').hidden=tool!=='crop'; showCrop(cropOf(cur)||[0,0,1,1]);
   $('cvBox').style.background=bgOf(cur);
-  $('eInv').checked=invOf(cur); $('eInvBox').hidden=tintOf(cur)!=='pb';
+  $('eInv').checked=invOf(cur); $('eInvBox').hidden=tintOf(cur)[0]==='#';
   $('eRemove').checked=cur.remove; $('eHoles').checked=cur.holes; $('eHoles').disabled=!cur.remove;
   $('eTol').value=cur.tol; $('eTolOut').textContent=cur.tol;
   $('copies').textContent=cur.copies; $('undo').disabled=$('reset').disabled=!cur.ops.length; if(tool==='piece') $('undo').disabled=!made.length;
@@ -1572,7 +1587,7 @@ let store=null, kept=new Set(), keptSrc=new Set(), timer;
 const tx=(mode,job)=>new Promise((ok,no)=>{ const t=store.transaction('f',mode), q=job(t.objectStore('f')); t.oncomplete=()=>ok(q&&q.result); t.onerror=t.onabort=()=>no(t.error); });
 function keep(){ if(!store) return; clearTimeout(timer); timer=setTimeout(writeAll,400); }
 function writeAll(){
-  const now=new Set(items.map(i=>i.id)), meta={memo:{key:memo.key,set:memo.set,tree:memo.tree},cfg:{...cfg},items:items.map(({id,name,how,ai,remove,holes,tol,ops,bg,tint,inv,copies,k,w,h,light,hard,mask,later,key,orig,raw})=>({id,name,how,ai,remove,holes,tol,ops,bg,tint,inv,copies,k,w,h,light,hard,mask,later,key,raw,orig:orig&&{id:orig.id,name:orig.name}}))};
+  const now=new Set(items.map(i=>i.id)), meta={v:11,memo:{key:memo.key,set:memo.set,tree:memo.tree},cfg:{...cfg},items:items.map(({id,name,how,ai,remove,holes,tol,ops,bg,tint,inv,copies,k,w,h,light,hard,mask,later,key,orig,raw})=>({id,name,how,ai,remove,holes,tol,ops,bg,tint,inv,copies,k,w,h,light,hard,mask,later,key,raw,orig:orig&&{id:orig.id,name:orig.name}}))};
   return tx('readwrite',f=>{
     f.put(meta,'meta');
     for(const i of items) if(!kept.has(i.id)||i.fresh){ f.put(i.blob,i.id); i.fresh=false; }
@@ -1594,6 +1609,7 @@ async function wake(){
   try{
     const db=await new Promise((ok,no)=>{ const q=indexedDB.open('folha-de-logos',1); q.onupgradeneeded=()=>q.result.createObjectStore('f'); q.onsuccess=()=>ok(q.result); q.onerror=()=>no(q.error); });
     store=db; const meta=await tx('readonly',f=>f.get('meta')); store=null;
+    if(meta && meta.v!==11) meta.items.forEach(m=>{ m.mask=null; });      // recorte mudou: refaz uma vez
     if(meta && !items.length){
       if('squares' in meta.cfg){ meta.cfg.lines=meta.cfg.squares?'box':'none'; delete meta.cfg.squares; }
       Object.assign(cfg,meta.cfg); syncUi();

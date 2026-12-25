@@ -45,7 +45,7 @@ Segure a engrenagem por 1 segundo para abrir a **Área do adulto**:
 1. **Por cor:** para logos e desenhos com fundo liso. É rápido e deixa a borda nítida.
 2. **Mágica:** quando o fundo é foto ou degradê, um modelo pequeno (U²-Net, versão p) acha o objeto principal. Roda no próprio aparelho. Na primeira vez baixa cerca de 20 MB, depois funciona sem internet.
 
-3. **Fundo escuro:** em telas pretas com letra clara (créditos de filme), a transparência vem do brilho de cada ponto, para a letra fina não ser roída.
+3. **Fundo escuro:** em telas pretas com letra clara (créditos de filme), a transparência vem do brilho de cada ponto, para a letra fina não ser roída. O papel fica branco: letra clara vira preta e as cores vivas continuam.
 
 A página escolhe sozinha. Para trocar, toque na imagem, em **Fundo** e em **Mágica**.
 
