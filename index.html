@@ -70,7 +70,7 @@ svg{fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-l
 body.busy #wait,body.think #wait{display:flex}body.busy .empty{visibility:hidden}
 body.busy .key:disabled,body.busy .ic:disabled{opacity:1}
 /* folha vazia: só o que dá para usar */
-body.none #tone,body.none #print,body.none #fresh{display:none}body.none .keys.main .key{grid-row:span 2;flex-direction:column!important;font-size:21px!important}body.none .keys.main .key svg{width:56px;height:56px}
+body.none #tone,body.none #print,body.none #fresh{display:none}body.none .keys.main .key{grid-row:span 2;flex-direction:column!important;font-size:21px!important}body.none .keys.main .key svg{width:56px;height:56px}body.none.has .keys.main .key{grid-column:span 2!important;font-size:17px!important}#mine{display:none}body.none.has #mine{display:flex}#print span{font-size:.86em;line-height:1.1}
 #undoAll:disabled,body.busy #undoAll:disabled{visibility:hidden}
 body.drag .page{outline:6px solid var(--y)}
 
@@ -137,6 +137,10 @@ dialog.full{width:100vw;height:100dvh;max-width:none;max-height:none;border-radi
 #edHint{text-align:center;font-weight:700;color:var(--ink);min-height:1.4em}
 .moreBox{max-height:38dvh;overflow:auto;border-top:2px solid var(--rule);padding-top:12px;display:flex;flex-direction:column;gap:18px}
 
+.shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:14px;max-height:66dvh;overflow:auto;padding:4px}
+.shelf>div{position:relative}.shelf .open{width:100%;border:3px solid var(--rule);border-radius:14px;background:#fff;padding:6px;font-weight:700;font-size:14px;color:inherit}.shelf .open.now{border-color:var(--pick)}
+.shelf img{width:100%;aspect-ratio:1/1.35;object-fit:contain;display:block}.shelf .del{position:absolute;right:-2px;top:-2px;width:46px;height:46px;border-radius:23px;border:3px solid #fff;background:var(--r);display:grid;place-items:center;padding:0;color:#1d1a12;font-weight:800;font-size:14px}
+.shelf .del svg{width:22px;height:22px}.shelf .del.sure{width:auto;padding:0 14px;background:#d93025;color:#fff}
 /* área do adulto */
 .sheet,.saveBox{display:flex;flex-direction:column;gap:18px;padding:18px}.saveBox p{margin:0}
 .shTop{display:flex;justify-content:space-between;align-items:center}h2:focus{outline:0}h2{margin:0;font-size:24px;letter-spacing:-.01em}
@@ -191,8 +195,9 @@ dialog.full{width:100vw;height:100dvh;max-width:none;max-height:none;border-radi
     <button class="key y" id="add" ><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.8"/><path d="M4 18l5-5 4 4 3-3 4 4"/></svg><span>Imagens</span></button>
     <button class="key o" id="paint" ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-5L16 4l4 4L9 19z"/><path d="M13.5 6.5l4 4"/></svg><span>Desenhar</span></button>
     <button class="key p" id="tone" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" style="stroke:#fff;stroke-width:1.5"><circle cx="8" cy="8.500" r="5.500" fill="#e53935"/><circle cx="16" cy="8.500" r="5.500" fill="#fdd835"/><circle cx="12" cy="15.500" r="5.500" fill="#1e88e5"/></svg><span>Cores</span></button>
-    <button class="key b" id="print" ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8V3h10v5"/><rect x="3" y="8" width="18" height="9" rx="2"/><path d="M7 14h10v7H7z"/></svg><span>Imprimir</span></button>
+    <button class="key b" id="print" ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8V3h10v5"/><rect x="3" y="8" width="18" height="9" rx="2"/><path d="M7 14h10v7H7z"/></svg><span>Imprimir ou salvar</span></button>
     <button class="key r" id="fresh"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l5 5v13H6z"/><path d="M12.5 11v6M9.500 14h6"/></svg><span>Novo</span></button>
+    <button class="key g" id="mine" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h7l2 3h9v11H3z"/></svg><span>Minhas folhas</span></button>
   </div>
   <div class="keys pic" id="dkPic" hidden>
     <button class="key g" id="smaller" ><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"/><path d="M9.500 12h5"/></svg><span>Menor</span></button>
@@ -217,11 +222,30 @@ dialog.full{width:100vw;height:100dvh;max-width:none;max-height:none;border-radi
 </nav>
 <input type="file" id="file" accept="image/*" multiple hidden>
 
+<dialog id="out" aria-label="Imprimir ou salvar">
+  <div class="sheet"><h2 style="text-align:center" tabindex="-1" autofocus>Imprimir ou salvar?</h2>
+    <div class="keys" style="grid-template-columns:1fr 1fr;--row:116px">
+      <button class="key b tall" id="oPrint"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8V3h10v5"/><rect x="3" y="8" width="18" height="9" rx="2"/><path d="M7 14h10v7H7z"/></svg><span>Imprimir</span></button>
+      <button class="key g tall" id="oKeep"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h7l2 3h9v10H3z"/><path d="M12 12.500v5M9.500 15h5"/></svg><span>Guardar para editar</span></button>
+      <button class="key y tall" id="oPdf"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l5 5v13H6z"/><path d="M12.500 10v7M9.500 14.500l3 3 3-3"/></svg><span>Salvar PDF</span></button>
+      <button class="key o tall" id="oPng"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.500" cy="9.500" r="1.800"/><path d="M4 18l5-5 4 4 3-3 4 4"/></svg><span>Salvar imagem</span></button>
+    </div>
+    <p class="hint" style="text-align:center">Impressora desligada? Salve o PDF e imprima depois.</p>
+    <div class="two"><button class="btn" id="oMine">Minhas folhas</button><button class="btn" id="oNo">Voltar</button></div>
+  </div>
+</dialog>
+
+<dialog id="shelf" aria-label="Minhas folhas">
+  <div class="sheet"><div class="shTop"><h2 tabindex="-1" autofocus>Minhas folhas</h2><button class="ic yes" id="shNo" aria-label="Fechar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="shelf" id="shList"></div></div>
+</dialog>
+
 <dialog id="again" aria-label="Começar de novo">
   <div class="sheet"><h2 style="text-align:center" tabindex="-1" autofocus>Apagar tudo e começar de novo?</h2>
     <div class="keys" style="grid-template-columns:1fr 1fr;--row:120px">
       <button class="key g tall" id="agNo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5L3 10l5 5"/><path d="M3 10h11a6 6 0 0 1 0 12h-3" transform="translate(0 -1.500)"/></svg><span>Não, voltar</span></button>
       <button class="key r tall" id="agYes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg><span>Sim, apagar</span></button>
+      <button class="key y" id="agKeep" style="grid-column:1/-1;height:76px"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h7l2 3h9v10H3z"/><path d="M12 12.500v5M9.500 15h5"/></svg><span>Guardar e começar outra</span></button>
     </div></div>
 </dialog>
 
@@ -359,7 +383,7 @@ const COLORS = [['#ffffff','Branco'],['#000000','Preto'],['#e53935','Vermelho'],
   ['#43a047','Verde'],['#1e88e5','Azul'],['#8e24aa','Roxo'],['#ec407a','Rosa']];
 const MAX = 2000;      // lado maior da imagem processada, em pixels
 const MIN = 1400;      // imagem menor que isto é ampliada
-const VERSION = '14 (25/12/2026)';
+const VERSION = '15 (25/12/2026)';
 const MARGIN = 5;      // margem da folha, em mm
 const HP = 15;         // muitas HP jato de tinta não imprimem os últimos 12,7 a 14,5 mm da folha
 let PAD = 1.5;       // respiro entre a linha e a imagem, em mm
@@ -1118,7 +1142,7 @@ function render(){
   const cs = getComputedStyle(box.parentElement);
   const pad = parseFloat(cs.paddingLeft)*2, mat = box.parentElement;
   box.style.setProperty('--mm', Math.max(.5,Math.min((mat.clientWidth-pad)/L.pw, (mat.clientHeight-pad)/L.ph))+'px');
-  box.classList.toggle('many',L.pages.length>1); document.body.classList.toggle('busy',busy>0); document.body.classList.toggle('none',!items.length);
+  box.classList.toggle('many',L.pages.length>1); document.body.classList.toggle('busy',busy>0); document.body.classList.toggle('none',!items.length); document.body.classList.toggle('has',shelf.length>0); $('mine').hidden=!shelf.length;
   box.style.setProperty('--pw',L.pw); box.style.setProperty('--ph',L.ph);
   box.style.setProperty('--p',cfg.lines==='box'?PAD-.5:PAD); box.style.setProperty('--line',cfg.line);
   const seen=new Map(); const old=spots; spots=new Map(); if(sel && !items.includes(sel.it)) sel=null;
@@ -1274,7 +1298,7 @@ $('bAuto').onclick=()=>{ mark(); items.forEach(i=>i.k=1); render(); };
 $('bCrop').onclick=()=>openEditor(sel.it,sel.it.key?'piece':'crop');
 $('bDel').onclick=()=>drop([sel.it]);
 document.querySelector('.mat').addEventListener('click',()=>{ if(sel) select(null); });
-addEventListener('keydown',e=>{ if($('dlg').open||$('board').open||$('adult').open||$('again').open||$('ask').open||e.target.tagName==='INPUT') return;
+addEventListener('keydown',e=>{ if($('dlg').open||$('board').open||$('adult').open||$('again').open||$('ask').open||$('out').open||$('shelf').open||e.target.tagName==='INPUT') return;
   if((e.ctrlKey||e.metaKey)&&e.key==='z'){ e.preventDefault(); $('undoAll').click(); return; } if(!sel) return;
   if(e.key==='Escape') select(null); else if(e.key==='+'||e.key==='=') resize(1.18); else if(e.key==='-') resize(1/1.18); else if(e.key==='Delete') $('bDel').click(); });
 let note='';
@@ -1345,7 +1369,12 @@ $('orient').onclick=e=>{ const o=e.target.dataset.o; if(!o) return; cfg.orient=o
 $('fit').onclick=e=>{ const f=e.target.dataset.f; if(!f) return; cfg.fit=f;
   for(const b of $('fit').children) b.setAttribute('aria-pressed',b.dataset.f===f); render(); };
 $('clear').onclick=()=>{ drop(items); $('adult').close(); };
-$('print').onclick=()=>{ select(null); window.print(); };
+$('print').onclick=()=>{ select(null); $('out').showModal(); };
+$('oNo').onclick=()=>$('out').close(); $('out').onclick=e=>{ if(e.target===$('out')) $('out').close(); };
+$('oPrint').onclick=()=>{ $('out').close(); window.print(); };
+$('oPdf').onclick=()=>{ $('out').close(); $('pdf').click(); }; $('oPng').onclick=()=>{ $('out').close(); $('png').click(); };
+$('oKeep').onclick=()=>{ $('out').close(); store1(); };
+$('oMine').onclick=()=>{ $('out').close(); openShelf(); }; $('mine').onclick=()=>openShelf();
 let rz; addEventListener('resize',()=>{ clearTimeout(rz); rz=setTimeout(render,120); });
 /* Área do adulto: segurar 0,7 s. Toque curto só avisa, para a criança não cair ali sem querer */
 let hold; const openAdult=()=>{ clearTimeout(hold); $('gear').classList.remove('hold'); select(null); $('adult').showModal(); $('adult').scrollTop=0; };
@@ -1542,7 +1571,8 @@ function askSplit(it,full,sets){
 }
 /* Botão Novo */
 $('fresh').onclick=()=>$('again').showModal(); $('agNo').onclick=()=>$('again').close();
-$('agYes').onclick=()=>{ $('again').close(); mark(); items=[]; sel=null; render(); };
+$('agYes').onclick=()=>{ $('again').close(); mark(); items=[]; cfg.pid=null; sel=null; render(); };
+$('agKeep').onclick=async()=>{ $('again').close(); if(await store1()){ mark(); items=[]; cfg.pid=null; sel=null; render(); } };
 $('again').onclick=e=>{ if(e.target===$('again')) $('again').close(); };
 $('undo').onclick=()=>{ if(tool==='piece'){ const it=made.pop(); items=items.filter(i=>i!==it); drawMarks(); showEd(); return; } cur.ops.pop(); redo(); };
 $('reset').onclick=()=>{ cur.ops=[]; redo(); };
@@ -1711,16 +1741,20 @@ async function makePdf(){
   put(`trailer<</Size ${total}/Root 1 0 R>>\nstartxref\n${start}\n%%EOF`);
   return new Blob(parts,{type:'application/pdf'});
 }
-const give=(blob,name)=>{ const u=URL.createObjectURL(blob); save(u,name); setTimeout(()=>URL.revokeObjectURL(u),60000); };
+const apple=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+async function give(blob,name){
+  if(apple){ try{ const f=new File([blob],name,{type:blob.type}); if(navigator.canShare&&navigator.canShare({files:[f]})){ await navigator.share({files:[f]}); return; } }catch(e){ if(e.name==='AbortError') return; } }   // no iPhone, abre a folha de salvar
+  const u=URL.createObjectURL(blob); save(u,name); setTimeout(()=>URL.revokeObjectURL(u),60000);
+}
 async function making(txt,job){
   $('adult').close(); busy++; render(); $('status').textContent=txt;
-  try{ await job(); note='Pronto! Está salvo.'; }catch(e){ note='Não deu para salvar. Tente com menos imagens ou use Imprimir.'; }
+  try{ await job(); note=/imagem/.test(txt)?'Imagem salva no aparelho':/PDF/.test(txt)?'PDF salvo no aparelho':'Pronto! Está salvo.'; }catch(e){ note='Não deu para salvar. Tente com menos imagens ou use Imprimir.'; }
   busy--; render(); note='';
 }
-$('pdf').onclick=()=>making('Fazendo o PDF…',async()=>give(await makePdf(),'folha-de-logos.pdf'));
+$('pdf').onclick=()=>making('Fazendo o PDF…',async()=>await give(await makePdf(),'folha-de-logos.pdf'));
 $('png').onclick=()=>making('Fazendo a imagem…',async()=>{
   const L=layout();
-  for(let i=0;i<L.pages.length;i++) give((await pageBlob(L,L.pages[i],'image/png')).blob,`folha-de-logos${L.pages.length>1?'-'+(i+1):''}.png`);
+  for(let i=0;i<L.pages.length;i++) await give((await pageBlob(L,L.pages[i],'image/png')).blob,`folha-de-logos${L.pages.length>1?'-'+(i+1):''}.png`);
 });
 
 /* SVG em mm: imagem numa camada, linha de corte vermelha em outra */
@@ -1742,8 +1776,9 @@ $('svg').onclick=()=>making('Fazendo o arquivo de corte…',async()=>{
 let store=null, kept=new Set(), keptSrc=new Set(), timer;
 const tx=(mode,job)=>new Promise((ok,no)=>{ const t=store.transaction('f',mode), q=job(t.objectStore('f')); t.oncomplete=()=>ok(q&&q.result); t.onerror=t.onabort=()=>no(t.error); });
 function keep(){ if(!store) return; clearTimeout(timer); timer=setTimeout(writeAll,400); }
+const pack=()=>({v:12,memo:{key:memo.key,set:memo.set,tree:memo.tree},cfg:{...cfg},items:items.map(({id,name,how,ai,remove,holes,tol,ops,bg,tint,inv,copies,k,w,h,light,hard,mask,later,key,orig,raw,box,hdDone,sharp,hd,wasLight,hdRaw})=>({id,name,how,ai,remove,holes,tol,ops,bg,tint,inv,copies,k,w,h,light,hard,mask,later,key,raw,orig:orig&&{id:orig.id,name:orig.name},box,hdDone,sharp,hasHd:!!hd,wasLight,hdRaw}))});
 function writeAll(){
-  const now=new Set(items.map(i=>i.id)), meta={v:12,memo:{key:memo.key,set:memo.set,tree:memo.tree},cfg:{...cfg},items:items.map(({id,name,how,ai,remove,holes,tol,ops,bg,tint,inv,copies,k,w,h,light,hard,mask,later,key,orig,raw,box,hdDone,sharp,hd,wasLight,hdRaw})=>({id,name,how,ai,remove,holes,tol,ops,bg,tint,inv,copies,k,w,h,light,hard,mask,later,key,raw,orig:orig&&{id:orig.id,name:orig.name},box,hdDone,sharp,hasHd:!!hd,wasLight,hdRaw}))};
+  const now=new Set(items.map(i=>i.id)), meta=pack();
   return tx('readwrite',f=>{
     f.put(meta,'meta');
     for(const i of items) if(!kept.has(i.id)||i.fresh){ f.put(i.blob,i.id); i.fresh=false; }
@@ -1756,6 +1791,49 @@ function writeAll(){
     for(const id of kept) if(!now.has(id)){ f.delete(id); f.delete('o'+id); f.delete('h'+id); }
   }).then(()=>{ kept=now; }).catch(()=>{});
 }
+/* ---------- 11b. Minhas folhas: cada folha guardada fica inteira no aparelho e abre para editar ---------- */
+let shelf=[];                               // [{pid,date,thumb}]
+const today=()=>new Date().toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}).replace(',','');
+async function store1(){
+  if(!store||!items.length){ note='Não deu para guardar neste aparelho.'; render(); note=''; return false; }
+  busy++; render(); let good=true;
+  try{
+    const L=layout(), big=await createImageBitmap((await pageBlob(L,L.pages[0],'image/png')).blob), q=360/Math.max(big.width,big.height), c=canvasOf(big.width*q,big.height*q), x=c.getContext('2d'); x.imageSmoothingQuality='high'; x.drawImage(big,0,0,c.width,c.height);
+    const thumb=await pngOf(c), pid=cfg.pid&&shelf.some(p=>p.pid===cfg.pid)?cfg.pid:Date.now(); cfg.pid=pid;
+    const rec={meta:pack(),data:items.map(i=>({blob:i.blob,out:i.out,hd:i.hd||null})),origs:[...new Map(items.filter(i=>i.orig&&i.orig.blob).map(i=>[i.orig.id,i.orig])).values()]};
+    const list=[{pid,date:today(),thumb},...shelf.filter(p=>p.pid!==pid)];
+    await tx('readwrite',f=>{ f.put(rec,'p'+pid); f.put(list,'shelf'); }); shelf=list; navigator.storage?.persist?.().catch(()=>{});
+    note='Folha guardada em Minhas folhas';
+  }catch(e){ good=false; note='Não deu para guardar. O aparelho pode estar sem espaço.'; }
+  busy--; render(); note=''; return good;
+}
+function openShelf(){
+  const el=$('shList'); el.replaceChildren(); if(!shelf.length) el.innerHTML='<p class="hint">Nenhuma folha guardada ainda.</p>';
+  for(const p of shelf){
+    const d=document.createElement('div'), o=document.createElement('button'), im=new Image(), x=document.createElement('button'), u=URL.createObjectURL(p.thumb);
+    im.src=u; im.alt=''; im.onload=()=>URL.revokeObjectURL(u); o.className='open'+(p.pid===cfg.pid?' now':''); o.append(im,p.date); o.setAttribute('aria-label','Abrir folha de '+p.date); o.onclick=()=>{ $('shelf').close(); load1(p.pid); };
+    x.className='del'; x.setAttribute('aria-label','Apagar esta folha'); x.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>';
+    x.onclick=async()=>{ if(!x.classList.contains('sure')){ x.classList.add('sure'); x.textContent='Apagar?'; setTimeout(()=>{ if(x.isConnected){ x.classList.remove('sure'); x.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>'; } },3500); return; }
+      const list=shelf.filter(q=>q.pid!==p.pid); try{ await tx('readwrite',f=>{ f.delete('p'+p.pid); f.put(list,'shelf'); }); shelf=list; if(cfg.pid===p.pid) cfg.pid=null; }catch(e){} openShelf(); render(); };
+    d.append(o,x); el.append(d);
+  }
+  if(!$('shelf').open) $('shelf').showModal();
+}
+$('shNo').onclick=()=>$('shelf').close(); $('shelf').onclick=e=>{ if(e.target===$('shelf')) $('shelf').close(); };
+async function load1(pid){
+  busy++; render();
+  try{
+    const rec=await tx('readonly',f=>f.get('p'+pid)); if(!rec) throw new Error('sumiu');
+    mark(); hist[hist.length-1].sign='';
+    const names=new Map(), origs=new Map(rec.origs.map(o=>[o.id,{...o,id:nextId++}])), next=[];      // números novos, para não misturar com a folha de agora
+    rec.meta.items.forEach((m,i)=>{ const b=rec.data[i], id=nextId++; names.set(String(m.id),String(id)); next.push({...m,id,...b,orig:m.orig?origs.get(m.orig.id)||null:null,ops:m.ops||[],fresh:true,outNew:true,hdNew:!!b.hd,cutKey:'',url:b.out?URL.createObjectURL(b.out):null}); });
+    for(const it of next) if(!it.url||!it.mask) await build(it);
+    const {voice,hd,hp}=cfg; Object.assign(cfg,rec.meta.cfg,{voice,hd,hp,pid}); items=next; sel=null;
+    const M=rec.meta.memo; if(M&&M.tree&&M.set){ const cutAt=M.set.indexOf('|'), set=M.set.slice(0,cutAt).split(',').map(n=>names.get(n)||n).join()+M.set.slice(cutAt); memo={key:'',set,tree:M.tree,tiles:null,still:M.key?set+M.key.slice(M.set.length):null}; }
+    syncUi(); note='Folha aberta. Pode editar.';
+  }catch(e){ note='Não consegui abrir esta folha.'; }
+  busy--; render(); note='';
+}
 function syncUi(){
   $('off').value=cfg.offset; $('hp').checked=cfg.hp; $('voice').checked=cfg.voice; $('hd').checked=cfg.hd; $('auto').checked=cfg.auto; $('inv').checked=cfg.inv; $('gap').value=cfg.gap;
   for(const b of $('orient').children) b.setAttribute('aria-pressed',b.dataset.o===cfg.orient);
@@ -1765,7 +1843,7 @@ function syncUi(){
 async function wake(){
   try{
     const db=await new Promise((ok,no)=>{ const q=indexedDB.open('folha-de-logos',1); q.onupgradeneeded=()=>q.result.createObjectStore('f'); q.onsuccess=()=>ok(q.result); q.onerror=()=>no(q.error); });
-    store=db; const meta=await tx('readonly',f=>f.get('meta')); store=null;
+    store=db; const meta=await tx('readonly',f=>f.get('meta')); shelf=await tx('readonly',f=>f.get('shelf'))||[]; store=null;
     if(meta && meta.v!==12){ meta.cfg.tint='pb'; meta.items.forEach(m=>{ m.mask=null; if(m.tint==null) m.tint='pb'; }); }      // regra nova: refaz uma vez
     if(meta && !items.length){
       if('squares' in meta.cfg){ meta.cfg.lines=meta.cfg.squares?'box':'none'; delete meta.cfg.squares; }

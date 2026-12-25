@@ -11,7 +11,7 @@ Os botões têm desenho grande. **Voltar** fica sempre em cima à esquerda e **P
 - **Imagens:** escolhe quantas quiser. O fundo sai sozinho e tudo se encaixa na folha.
 - **Desenhar:** lápis, balde, borracha, reta, quadrado e círculo.
 - **Cores:** troca a folha toda entre preto e branco e colorido.
-- **Imprimir:** manda a folha A4.
+- **Imprimir ou salvar:** imprime em A4, salva em PDF ou imagem, ou guarda a folha em **Minhas folhas** para editar depois. As folhas guardadas ficam só no aparelho.
 - **Otimizar** (em cima): refaz com mais nitidez. Na folha, melhora todas; com uma imagem escolhida, só ela.
 - **Novo:** apaga tudo e começa outra folha. Pergunta antes.
 - **Tocar numa imagem:** menor, maior, pintar, cortar, fundo, cor, original e tirar.
