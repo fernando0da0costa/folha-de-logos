@@ -128,6 +128,7 @@ dialog.full{width:100vw;height:100dvh;max-width:none;max-height:none;border-radi
 #crop [data-h=tl],#crop [data-h=br]{cursor:nwse-resize}#crop [data-h=tr],#crop [data-h=bl]{cursor:nesw-resize}
 #marks{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
 #marks *{fill:#ff6a0033;stroke:var(--pick);stroke-width:5px;vector-effect:non-scaling-stroke}
+#allPieces{height:60px;flex:none}
 #edHint{text-align:center;font-weight:700;color:var(--ink);min-height:1.4em}
 .moreBox{max-height:38dvh;overflow:auto;border-top:2px solid var(--rule);padding-top:12px;display:flex;flex-direction:column;gap:18px}
 
@@ -293,6 +294,7 @@ dialog.full{width:100vw;height:100dvh;max-width:none;max-height:none;border-radi
     <div class="bdStage cv" id="cvBox"><div id="cvIn"><canvas id="cv"></canvas><svg id="marks" viewBox="0 0 1 1" preserveAspectRatio="none"></svg><div id="ring" hidden></div>
       <div id="crop"><i data-h="tl"></i><i data-h="tr"></i><i data-h="bl"></i><i data-h="br"></i></div></div></div>
     <p class="hint" id="edHint"></p>
+    <button class="key y" id="allPieces" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>Separar todos</span></button>
     <label id="brushBox" class="pm" hidden><i class="dot s"></i><input type="range" id="brush" min="2" max="30" value="10" aria-label="Tamanho da borracha"><i class="dot l"></i></label>
     <div class="bdTools four4" id="tools"><button data-t="crop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2v15h15M2 7h15v15"/></svg><span>Cortar</span></button><button data-t="brush"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15l9-10 8 7-8 8H8z"/><path d="M8 10l8 7"/></svg><span>Borracha</span></button><button data-t="tap"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3s6 6.500 6 10.500a6 6 0 0 1-12 0C6 9.500 12 3 12 3z"/><path d="M4 4l16 16"/></svg><span>Tirar cor</span></button><button data-t="piece"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4c5 0 9 2.500 9 6s-4 6-9 6-9-2.500-9-6 4-6 9-6z" stroke-dasharray="3 3"/><path d="M8 15.500c-1 2 0 4-2 5.500"/></svg><span>Pedaço</span></button></div>
     <div class="moreBox" id="eMore" hidden>
@@ -325,7 +327,7 @@ const COLORS = [['#ffffff','Branco'],['#000000','Preto'],['#e53935','Vermelho'],
   ['#43a047','Verde'],['#1e88e5','Azul'],['#8e24aa','Roxo'],['#ec407a','Rosa']];
 const MAX = 2000;      // lado maior da imagem processada, em pixels
 const MIN = 1400;      // imagem menor que isto é ampliada
-const VERSION = '8 (25/12/2026)';
+const VERSION = '9 (25/12/2026)';
 const MARGIN = 5;      // margem da folha, em mm
 const HP = 15;         // muitas HP jato de tinta não imprimem os últimos 12,7 a 14,5 mm da folha
 let PAD = 1.5;       // respiro entre a linha e a imagem, em mm
@@ -400,6 +402,48 @@ function findBg(d, w, h){
 
 /* ---------- 3. Tira o fundo ----------
    mask[i] = 0 fica; k = removido pela região k (regions[k-1] guarda a cor). */
+/* ---------- 2b. Fundo escuro com desenho claro (créditos de filme, tela preta) ----------
+   Aqui não se recorta beirada: a transparência é o quanto o ponto brilha acima do fundo.
+   Assim letra fina continua lisa, sem ser roída. */
+function isNight(d,w,h){
+  let dark=0,all=0,lit=0,ring=0,rd=0; const st=Math.max(1,Math.floor(Math.sqrt(w*h/60000)));
+  for(let y=0;y<h;y+=st) for(let x=0;x<w;x+=st){
+    const i=(y*w+x)*4, v=Math.max(d[i],d[i+1],d[i+2]); all++; if(v<75) dark++; else if(v>120) lit++;
+    if(x<st*2||y<st*2||x>=w-st*2||y>=h-st*2){ ring++; if(v<75) rd++; }
+  }
+  return dark/all>.7 && rd/ring>.96 && lit/all>.002;
+}
+function glow(s,d,w,h,tol){
+  const S=Math.max(3,Math.round(Math.max(w,h)/160)), gw=Math.ceil(w/S), gh=Math.ceil(h/S), G=gw*gh;
+  const hist=new Uint32Array(256), low=[new Float32Array(G),new Float32Array(G),new Float32Array(G)], base=[0,0,0]; let bn=0;
+  for(let i=0;i<w*h*4;i+=28){ if(Math.max(s[i],s[i+1],s[i+2])<60){ for(let c=0;c<3;c++) base[c]+=s[i+c]; bn++; } }
+  for(let c=0;c<3;c++) base[c]/=bn||1;
+  for(let gy=0;gy<gh;gy++) for(let gx=0;gx<gw;gx++){          // cor do fundo em cada quadradinho: os 30% mais escuros
+    hist.fill(0); let m=0; const x1=Math.min(w,(gx+1)*S), y1=Math.min(h,(gy+1)*S);
+    for(let y=gy*S;y<y1;y++) for(let x=gx*S;x<x1;x++){ const i=(y*w+x)*4; hist[Math.max(s[i],s[i+1],s[i+2])]++; m++; }
+    let q=0,a=0; while((a+=hist[q])<m*.3) q++;
+    const t=[0,0,0]; let k=0; for(let y=gy*S;y<y1;y++) for(let x=gx*S;x<x1;x++){ const i=(y*w+x)*4; if(Math.max(s[i],s[i+1],s[i+2])<=q){ t[0]+=s[i]; t[1]+=s[i+1]; t[2]+=s[i+2]; k++; } }
+    for(let c=0;c<3;c++) low[c][gy*gw+gx]=t[c]/k;
+  }
+  const near=(A,R,pick)=>{ let B=new Float32Array(G), C=new Float32Array(G);
+    for(let y=0;y<gh;y++) for(let x=0;x<gw;x++){ let v=A[y*gw+x]; for(let u=Math.max(0,x-R);u<=Math.min(gw-1,x+R);u++) v=pick(v,A[y*gw+u]); B[y*gw+x]=v; }
+    for(let y=0;y<gh;y++) for(let x=0;x<gw;x++){ let v=B[y*gw+x]; for(let u=Math.max(0,y-R);u<=Math.min(gh-1,y+R);u++) v=pick(v,B[u*gw+x]); C[y*gw+x]=v; } return C; };
+  const bg=low.map(A=>near(A,4,Math.min));
+  for(let g=0;g<G;g++) if(Math.max(bg[0][g],bg[1][g],bg[2][g])>75) for(let c=0;c<3;c++) bg[c][g]=base[c];
+  const at=(A,x,y)=>{ const fx=Math.min(gw-1.001,Math.max(0,(x+.5)/S-.5)), fy=Math.min(gh-1.001,Math.max(0,(y+.5)/S-.5)), X=fx|0,Y=fy|0,e=fx-X,f=fy-Y,k=Y*gw+X,r=X+1<gw?1:0,b=Y+1<gh?gw:0;
+    return (A[k]*(1-e)+A[k+r]*e)*(1-f)+(A[k+b]*(1-e)+A[k+b+r]*e)*f; };
+  const D=new Float32Array(w*h); let peak=new Float32Array(G);
+  for(let y=0,p=0;y<h;y++) for(let x=0;x<w;x++,p++){ const i=p*4; let v=0; for(let c=0;c<3;c++) v=Math.max(v,s[i+c]-at(bg[c],x,y)); D[p]=v; const g=((y/S)|0)*gw+((x/S)|0); if(v>peak[g]) peak[g]=v; }
+  peak=near(peak,2,Math.max);
+  for(let y=0,p=0;y<h;y++) for(let x=0;x<w;x++,p++){
+    const i=p*4, top=at(peak,x,y); if(top<62){ d[i+3]=0; continue; }          // só marca d'água ou ruído
+    const lo=Math.min(top*.6,Math.max(36,top*.24)*Math.sqrt(tol/36)), a=Math.max(0,Math.min(1,(D[p]-lo)/(top*.78-lo)));
+    if(!a){ d[i+3]=0; continue; }
+    const u=Math.max(.12,Math.min(1,D[p]/(top*.9)));                         // devolve a cor cheia na beirada
+    for(let c=0;c<3;c++){ const b=at(bg[c],x,y); d[i+c]=b+(s[i+c]-b)/u; }
+    d[i+3]=255*a*a*(3-2*a);
+  }
+}
 const cropOf = o => { for(let i=o.ops.length;i--;) if(o.ops[i].t==='crop') return o.ops[i].box; return null; };
 function drawStroke(x,q,w,h){
   x.lineCap=x.lineJoin='round'; x.lineWidth=q.r*2*Math.max(w,h); x.beginPath();
@@ -437,7 +481,9 @@ function cut(src, o, keepRaw){
     }
   };
   let faint=0, brim=0;
-  if(o.remove && !already && !o.soft){
+  const key = o.remove && !already && !o.soft && isNight(s,w,h);
+  if(key) glow(s,d,w,h,o.tol);
+  if(o.remove && !already && !o.soft && !key){
     const bg = findBg(s,w,h);
     const border = v => {
       for(let x=0;x<w;x++){ v(x); v(n-w+x); }
@@ -470,7 +516,8 @@ function cut(src, o, keepRaw){
   /* 4. Borda nítida: perto do corte, o pixel é mistura  P = B + a*(F-B)  (B = fundo, F = cor do logo).
      Anda da beirada para dentro até a cor firmar (F), calcula a, alisa e aumenta o contraste de a. */
   const k=src.k||1, crisp=v=>Math.max(0,Math.min(1,(v-.5)*Math.max(1.5,k*1.3)+.5));
-  if(regions.length){
+  if(key){ for(let p=0;p<n;p++) if(mask[p]) d[p*4+3]=0; }
+  else if(regions.length){
     const R=Math.min(16,Math.ceil(2.5*k)+2), dist=new Uint8Array(n), own=new Uint8Array(n), edge=[];
     const add=(p,q,v)=>{ if(q>=0&&q<n&&!mask[q]&&!dist[q]){ dist[q]=v; own[q]=mask[p]||own[p]; edge.push(q); } };
     const spread=(p,v)=>{ const x=p%w; if(x) add(p,p-1,v); if(x<w-1) add(p,p+1,v); add(p,p-w,v); add(p,p+w,v); };
@@ -538,7 +585,8 @@ function cut(src, o, keepRaw){
       if(len<n*1.5e-5 || (len<n*1.5e-4 && tone/len<110)) for(const q of isle) d[q*4+3]=0;
     }
   } else if(already && k>1.5){
-    for(let i=3;i<n*4;i+=4) if(d[i]&&d[i]<255) d[i]=crisp(d[i]/255)*255;
+    const fine=v=>Math.max(0,Math.min(1,(v-.36)*1.9+.5));      // traço fino de crédito: firma sem engolir
+    for(let i=3;i<n*4;i+=4) if(d[i]&&d[i]<255) d[i]=d[i]<20?0:(o.key?fine:crisp)(d[i]/255)*255;
   }
   if(o.soft) for(let p=0;p<n;p++) d[p*4+3]=d[p*4+3]*o.soft[p]/255;
   // beirada quase da cor do fundo = degradê ou foto: por cor não funciona
@@ -566,16 +614,16 @@ function cut(src, o, keepRaw){
     }
   }
   if(r<0) return {empty:true, already, hard, raw, messy, faint:faint/brim};
-  return {data:out, box:[l,t,r-l+1,b-t+1], light:!o.soft && (o.remove||already) && rim>0 && white/rim>.6, already, hard, raw, messy, faint:faint/brim};
+  return {data:out, box:[l,t,r-l+1,b-t+1], key, light: key || (o.key && !o.remove) || !o.soft && (o.remove||already) && rim>0 && white/rim>.6, already, hard, raw, messy, faint:faint/brim};
 }
 
-function paint(res, tint, inv){
+function paint(res, tint, inv, key){
   const c=document.createElement('canvas'), x=c.getContext('2d');
   c.width=res.data.width; c.height=res.data.height; x.putImageData(res.data,0,0);
   if(tint==='pb'){                          // preto e branco: o mais escuro vira preto; inv troca claro com escuro
     const im=x.getImageData(0,0,c.width,c.height), d=im.data, count=new Uint32Array(256); let n=0, lo=0, acc=0;
     for(let i=0;i<d.length;i+=4){
-      let v=Math.round(.299*d[i]+.587*d[i+1]+.114*d[i+2]); if(inv) v=255-v;
+      let v=key?Math.max(d[i],d[i+1],d[i+2]):Math.round(.299*d[i]+.587*d[i+1]+.114*d[i+2]); if(inv) v=255-v;
       d[i]=v; if(d[i+3]>200){ count[v]++; n++; }
     }
     while(lo<200 && (acc+=count[lo])<n*.01) lo++;
@@ -696,15 +744,15 @@ async function build(it, src, keepRaw){
   it.gone = !!res.empty;
   if(res.empty) res = cut(src, {...it, remove:false, ops:[]});   // sumiu tudo: volta a original
   if(res.empty) throw new Error('vazia');
-  it.light = res.light; it.hard = res.hard && !it.ops.length; it.already = res.already;
-  const full = paint(res, tintOf(it), invOf(it)), [l,t,w,h] = res.box;
+  it.key = !!res.key || (!!it.key && !it.remove); it.light = res.light; it.hard = res.hard && !it.ops.length; it.already = res.already;
+  const full = paint(res, tintOf(it), invOf(it), it.key), [l,t,w,h] = res.box;
   const c = document.createElement('canvas'); c.width=w; c.height=h;
   c.getContext('2d').drawImage(full,l,t,w,h,0,0,w,h);
   const blob = await new Promise(r=>c.toBlob(r,'image/png'));
   it.out=blob; it.outNew=true; it.mask=shrink(c); it.cutKey=''; if(it===cur) cutRes=res;
   const url0=it.url; if(url0 && ![...hist,...ahead,...kept2].some(q=>q.items.some(i=>i.url===url0))) URL.revokeObjectURL(url0);
   it.url = URL.createObjectURL(blob); it.w=w; it.h=h;
-  return raw && !it.gone ? paint({data:raw}, tintOf(it), invOf(it)) : full;
+  return raw && !it.gone ? paint({data:raw}, tintOf(it), invOf(it), it.key) : full;
 }
 
 /* ---------- 6. Conta da folha A4 (tudo em mm) ---------- */
@@ -1066,7 +1114,7 @@ function grip(b,it,w,h){
 }
 $('bigger').onclick=()=>resize(1.2); $('smaller').onclick=()=>resize(1/1.2);
 $('bAuto').onclick=()=>{ mark(); items.forEach(i=>i.k=1); render(); };
-$('bCrop').onclick=()=>openEditor(sel.it,'crop');
+$('bCrop').onclick=()=>openEditor(sel.it,sel.it.key?'piece':'crop');
 $('bDel').onclick=()=>drop([sel.it]);
 document.querySelector('.mat').addEventListener('click',()=>{ if(sel) select(null); });
 addEventListener('keydown',e=>{ if($('dlg').open||$('board').open||$('adult').open||e.target.tagName==='INPUT') return;
@@ -1162,7 +1210,7 @@ async function openEditor(it,mode){
 }
 function setTool(t){
   tool=t; for(const b of $('tools').children) b.setAttribute('aria-pressed',b.dataset.t===t);
-  $('brushBox').hidden=t!=='brush'; if($('dlg').open) fitCv(); $('ring').hidden=true; $('cv').style.touchAction=t==='brush'||t==='piece'?'none':'manipulation'; $('marks').style.display=t==='piece'?'':'none'; return redo();
+  $('allPieces').hidden=t!=='piece'; $('brushBox').hidden=t!=='brush'; if($('dlg').open) fitCv(); $('ring').hidden=true; $('cv').style.touchAction=t==='brush'||t==='piece'?'none':'manipulation'; $('marks').style.display=t==='piece'?'':'none'; return redo();
 }
 $('tools').onclick=e=>{ if(e.target.dataset.t) setTool(e.target.dataset.t); };
 let running=false, again=false;
@@ -1242,17 +1290,46 @@ async function takePiece(pts){
       const L=l*G/w, R=Math.min(1,(r+1)*G/w), A=t*G/h, B=Math.min(1,(b+1)*G/h); mark=[[L,A],[R,A],[R,B],[L,B]];
     }
   }
-  const a=x.getImageData(0,0,w,h), m=a.data; let l=w,t=h,r=-1,b=-1;
+  await savePiece(x,mark,im); running=false; drawMarks(); showEd();
+  if(!made.length||made[made.length-1].mark!==mark) $('edHint').textContent='Não achei nada aí';
+}
+async function savePiece(x,mark,im){
+  const w=im.width, h=im.height, d=im.data, a=x.getImageData(0,0,w,h), m=a.data; let l=w,t=h,r=-1,b=-1;
   for(let y=0,i=0;y<h;y++) for(let u=0;u<w;u++,i+=4){
     const v=m[i+3]*d[i+3]/255; m[i]=d[i]; m[i+1]=d[i+1]; m[i+2]=d[i+2]; m[i+3]=v;
     if(v>60){ if(u<l)l=u; if(u>r)r=u; if(y<t)t=y; if(y>b)b=y; }
   }
-  if(r-l<4||b-t<4){ running=false; drawMarks(); showEd(); $('edHint').textContent='Não achei nada aí'; return; }
+  if(r-l<4||b-t<4) return;
   const o=document.createElement('canvas'); o.width=r-l+5; o.height=b-t+5; o.getContext('2d').putImageData(a,2-l,2-t);
-  const it={id:nextId++, name:'pedaço de '+cur.name, blob:await new Promise(q=>o.toBlob(q,'image/png')), remove:false, holes:false, tol:36, ops:[], bg:cur.bg, tint:cur.tint, inv:null, copies:1, k:1, mark};
+  const it={id:nextId++, name:'pedaço de '+cur.name, blob:await new Promise(q=>o.toBlob(q,'image/png')), remove:false, holes:false, tol:36, ops:[], bg:cur.bg, tint:cur.tint, inv:null, copies:1, k:1, mark, key:cur.key};
   try{ await build(it); items.push(it); made.push(it); }catch(e){}
-  running=false; drawMarks(); showEd();
 }
+/* Separa todos de uma vez: junta o que está perto (um logo com a frase dele) e corta cada grupo */
+$('allPieces').onclick=async()=>{
+  const im=cutRes&&cutRes.data; if(!im||running) return; running=true; $('edHint').textContent='Separando…'; document.body.classList.add('think'); await new Promise(q=>setTimeout(q,30));
+  items=items.filter(i=>!made.includes(i)); made=[];
+  const w=im.width,h=im.height,d=im.data,G=Math.max(3,Math.round(Math.max(w,h)*.0125)),gw=Math.ceil(w/G),gh=Math.ceil(h/G),on=new Uint8Array(gw*gh), sets=[];
+  for(let y=0,p=3;y<h;y++) for(let u=0;u<w;u++,p+=4) if(d[p]>90) on[((y/G)|0)*gw+((u/G)|0)]=1;
+  for(let g=0;g<on.length;g++) if(on[g]===1){
+    const c=[g]; on[g]=2; let l=gw,t=gh,r=0,b=0;
+    for(let i=0;i<c.length;i++){ const u=c[i]%gw,y=(c[i]/gw)|0; l=Math.min(l,u); r=Math.max(r,u); t=Math.min(t,y); b=Math.max(b,y);
+      for(let j=-1;j<2;j++) for(let k=-1;k<2;k++){ const a=u+k,e=y+j; if(a>=0&&e>=0&&a<gw&&e<gh&&on[e*gw+a]===1){ on[e*gw+a]=2; c.push(e*gw+a); } } }
+    if(c.length>3) sets.push({c,l,t,r,b});
+  }
+  // frase pequena logo abaixo ou acima de um logo vai junto com ele
+  const long=Math.max(gw,gh);
+  for(const q of [...sets].sort((a,b)=>a.c.length-b.c.length)){
+    if(q.b-q.t+1>long*.045+1) continue; let best=null, bd=long*.045+1;
+    for(const z of sets){ if(z===q||z.b-z.t<=q.b-q.t) continue; const over=Math.min(q.r,z.r)-Math.max(q.l,z.l)+1, gap=Math.max(q.t-z.b,z.t-q.b); if(over>=(q.r-q.l+1)*.75&&gap<bd){ bd=gap; best=z; } }
+    if(best){ best.c.push(...q.c); best.l=Math.min(best.l,q.l); best.r=Math.max(best.r,q.r); best.t=Math.min(best.t,q.t); best.b=Math.max(best.b,q.b); sets.splice(sets.indexOf(q),1); }
+  }
+  sets.sort((a,b)=>b.c.length-a.c.length); const keepers=sets.filter(q=>q.c.length>gw*gh*.0012).slice(0,30).sort((a,b)=>a.t-b.t||a.l-b.l);
+  if(keepers.length>1) for(const q of keepers){
+    const c=document.createElement('canvas'); c.width=w; c.height=h; const x=c.getContext('2d'); for(const g of q.c) x.fillRect((g%gw)*G,((g/gw)|0)*G,G,G);
+    const L=q.l*G/w,A=q.t*G/h,R=Math.min(1,(q.r+1)*G/w),B=Math.min(1,(q.b+1)*G/h); await savePiece(x,[[L,A],[R,A],[R,B],[L,B]],im);
+  }
+  running=false; document.body.classList.remove('think'); drawMarks(); showEd(); if(!made.length) $('edHint').textContent='Aqui só tem um desenho';
+};
 $('undo').onclick=()=>{ if(tool==='piece'){ const it=made.pop(); items=items.filter(i=>i!==it); drawMarks(); showEd(); return; } cur.ops.pop(); redo(); };
 $('reset').onclick=()=>{ cur.ops=[]; redo(); };
 addEventListener('resize',()=>{ if($('dlg').open) fitCv(); });
@@ -1373,7 +1450,7 @@ $('board').onclose=async()=>{              // fechar guarda sempre; para desisti
   const it=target, changed=steps.length>0; steps=[]; target=null; if(!changed) return;
   busy++; render(); const blob=await new Promise(q=>dc.toBlob(q,'image/png'));
   const base={blob,remove:false,holes:false,tol:36,ops:[],tint:'orig',inv:false,url:null};
-  const neu=it?{...it,...base,how:null,ai:null,fresh:true}:{...base,id:nextId++,name:'desenho',bg:null,copies:1,k:1};
+  const neu=it?{...it,...base,how:null,ai:null,key:false,fresh:true}:{...base,id:nextId++,name:'desenho',bg:null,copies:1,k:1};
   mark(); let good=true; try{ await build(neu); }catch(e){ good=false; hist.pop(); }
   busy--; if(good){ if(it){ items=items.map(i=>i===it?neu:i); sel=null; } else items.push(neu); }
   render();
@@ -1452,7 +1529,7 @@ let store=null, kept=new Set(), timer;
 const tx=(mode,job)=>new Promise((ok,no)=>{ const t=store.transaction('f',mode), q=job(t.objectStore('f')); t.oncomplete=()=>ok(q&&q.result); t.onerror=t.onabort=()=>no(t.error); });
 function keep(){ if(!store) return; clearTimeout(timer); timer=setTimeout(writeAll,400); }
 function writeAll(){
-  const now=new Set(items.map(i=>i.id)), meta={memo:{key:memo.key,set:memo.set,tree:memo.tree},cfg:{...cfg},items:items.map(({id,name,how,ai,remove,holes,tol,ops,bg,tint,inv,copies,k,w,h,light,hard,mask,later})=>({id,name,how,ai,remove,holes,tol,ops,bg,tint,inv,copies,k,w,h,light,hard,mask,later}))};
+  const now=new Set(items.map(i=>i.id)), meta={memo:{key:memo.key,set:memo.set,tree:memo.tree},cfg:{...cfg},items:items.map(({id,name,how,ai,remove,holes,tol,ops,bg,tint,inv,copies,k,w,h,light,hard,mask,later,key})=>({id,name,how,ai,remove,holes,tol,ops,bg,tint,inv,copies,k,w,h,light,hard,mask,later,key}))};
   return tx('readwrite',f=>{
     f.put(meta,'meta');
     for(const i of items) if(!kept.has(i.id)||i.fresh){ f.put(i.blob,i.id); i.fresh=false; }
