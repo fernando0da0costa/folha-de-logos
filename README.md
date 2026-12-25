@@ -1,47 +1,42 @@
 # Folha de Logos
 
-Página que tira o fundo de várias imagens de uma vez e monta uma folha A4 pronta para imprimir. Roda só com HTML, sem servidor e sem biblioteca. As imagens não saem do aparelho.
+Página para criança montar uma folha A4 com imagens e desenhos e imprimir. Tira o fundo das imagens sozinha. Roda só com HTML, sem servidor e sem biblioteca. As imagens não saem do aparelho.
 
 **Abrir:** https://fernando0da0costa.github.io/folha-de-logos/
 
-## Como usar
+## Para a criança
 
-1. Abra o link.
-2. Toque em **Colocar imagens** e escolha quantas quiser. No computador também dá para arrastar ou colar.
-3. Toque numa imagem se quiser mudar o tamanho, o fundo ou recortar.
-4. Toque em **Imprimir**, ou em **Salvar** para guardar em PDF ou imagem.
+Os botões têm desenho grande. **Voltar** fica sempre em cima à esquerda e **Pronto** (verde) sempre em cima à direita.
 
-O resto dos ajustes fica em **Mais opções**.
+- **Imagens:** escolhe quantas quiser. O fundo sai sozinho e tudo se encaixa na folha.
+- **Desenhar:** lápis, balde, borracha, reta, quadrado e círculo.
+- **Cores:** troca entre preto e branco e colorido.
+- **Imprimir:** manda a folha A4.
+- **Tocar numa imagem:** menor, maior, pintar, cortar, fundo e tirar.
+- **Arrastar uma imagem em cima da outra:** troca as duas de lugar.
 
-Na janela de impressão, use papel A4 e escala 100%.
+A folha fica guardada no aparelho ao fechar a página.
+
+## Para o adulto
+
+Segure a engrenagem por 1 segundo para abrir a **Área do adulto**:
+
+- salvar em PDF ou imagem A4
+- linha para cortar: quadrado, contorno (segue o desenho) ou sem linha
+- SVG em milímetros para cortadora a laser, com o contorno ligado
+- voz que fala o nome dos botões
+- encaixe, tamanho, espaço, cores, folha deitada e margem
+
+## Impressora HP
+
+- A folha e o PDF saem em A4. Na janela de impressão, confira papel **A4** e escala **100%**.
+- **Margem para impressora HP** já vem ligada: vários modelos jato de tinta não imprimem os últimos 13 a 15 mm da folha.
+- No Android, a HP indica o **HP Print Service Plugin**, com o aparelho e a impressora no mesmo Wi-Fi.
 
 ## Instalar como aplicativo
 
-Toque em **Instalar aplicativo** na página. Depois de aberta uma vez, funciona sem internet.
-
-- **iPhone ou iPad:** no Safari, Compartilhar → Adicionar à Tela de Início.
-- **Android:** no Chrome, menu → Instalar app.
-- **Computador:** no Chrome ou Edge, ícone de instalar na barra de endereço.
-
-## O que faz
-
-- **Padrão:** sem fundo, papel branco e letra preta. Logo branco é invertido para preto. Desligue **Fundo branco, letra preta** para deixar branco no fundo preto.
-- **Preto e branco:** é o padrão dos logos. Troque para **Colorido** quando quiser.
-- **Cores:** fundo e logo podem ter outras cores, para todas as imagens ou só para uma.
-- **Encaixe:** em **Máximo**, cada imagem mantém a proporção dela e a folha é preenchida ao máximo. Em **Quadrados**, todas ficam em quadrados iguais.
-- **Tamanho:** tudo cabe em 1 folha A4. Para imagens maiores em várias folhas, desligue **Caber tudo em 1 folha**.
-- **Tamanho de cada imagem:** toque nela e use − e +, ou puxe a bolinha do canto. As outras se reencaixam para continuar enchendo a folha.
-- **Linha para cortar:** **Quadrado**, **Contorno** (segue o formato do desenho, na distância que você escolher) ou **Sem linha**. Com o contorno ligado, **Salvar** também gera um SVG em milímetros para cortadora a laser.
-- **Pedaços:** circule ou toque em partes de uma imagem grande e cada uma vira uma imagem na folha.
-- **Recorte:** na imagem escolhida, **Recortar** corta com moldura, **Borracha** apaga com o dedo ou mouse e **Apagar cor** tira um pedaço da mesma cor.
-- **Fundo de cada imagem:** em **Fundo**, escolha tirar pouco ou muito e a cor. **Voltar ao normal** desfaz.
-- **Nada se perde:** imagem tirada pode ser trazida de volta, e a folha fica guardada no aparelho ao fechar a página.
-- **Outros ajustes:** repetir a imagem, trocar as cores dela ou baixar em PNG.
+Área do adulto → **Instalar aplicativo**. Depois de aberto uma vez, funciona sem internet. A versão nova entra sozinha quando ele é aberto com internet.
 
 ## Limite
 
-A remoção funciona por cor. Vai bem em logos e desenhos com fundo liso. Em fotos com fundo cheio de detalhes pode sobrar ou faltar pedaço; toque na imagem para ajustar.
-
-## Publicar no GitHub Pages
-
-Settings → Pages → Deploy from a branch → `main` / `(root)`.
+A remoção do fundo funciona por cor. Vai bem em logos e desenhos com fundo liso. Em fotos com fundo cheio de detalhes pode sobrar ou faltar pedaço.

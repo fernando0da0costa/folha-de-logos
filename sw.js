@@ -1,9 +1,9 @@
-// Com internet, busca a versão nova. Sem internet, usa a cópia guardada.
-const CACHE = 'folha-de-logos-v2';
+// Com internet, busca a versão nova. Sem internet (ou se demorar), usa a cópia guardada.
+const CACHE = 'folha-de-logos-v4';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, {cache: 'reload'})))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys()
@@ -12,8 +12,15 @@ self.addEventListener('activate', e => {
 });
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
-  e.respondWith(fetch(new Request(e.request, {cache: 'no-cache'})).then(r => {
-    if (r.ok) { const copy = r.clone(); e.waitUntil(caches.open(CACHE).then(c => c.put(e.request, copy))); }
+  const saved = () => caches.match(e.request, {ignoreSearch: true}).then(r => r || (e.request.mode === 'navigate' ? caches.match('./') : undefined));
+  const fresh = fetch(new Request(e.request, {cache: 'no-cache'})).then(async r => {
+    if (r.ok) await (await caches.open(CACHE)).put(e.request, r.clone());
     return r;
-  }).catch(() => caches.match(e.request, {ignoreSearch: true}).then(r => r || (e.request.mode === 'navigate' ? caches.match('./') : Response.error()))));
+  });
+  e.waitUntil(fresh.catch(() => {}));
+  e.respondWith((async () => {
+    const slow = new Promise(ok => setTimeout(ok, 6000)).then(saved);
+    try { return await Promise.race([fresh, slow]) || await fresh; }
+    catch (err) { return await saved() || Response.error(); }
+  })());
 });
