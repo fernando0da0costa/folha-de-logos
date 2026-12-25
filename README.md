@@ -12,12 +12,13 @@ Os botões têm desenho grande. **Voltar** fica sempre em cima à esquerda e **P
 - **Desenhar:** lápis, balde, borracha, reta, quadrado e círculo.
 - **Cores:** troca entre preto e branco e colorido.
 - **Imprimir:** manda a folha A4.
-- **Tocar numa imagem:** menor, maior, pintar, cortar, fundo e tirar.
+- **Novo:** apaga tudo e começa outra folha. Pergunta antes.
+- **Tocar numa imagem:** menor, maior, pintar, cortar, fundo, separar, original e tirar.
 - **Arrastar uma imagem em cima da outra:** troca as duas de lugar.
 
 A folha fica guardada no aparelho ao fechar a página.
 
-Para separar vários logos de uma imagem só: toque nela, em **Cortar**, em **Pedaço** e em **Separar todos**.
+Tela escura com vários logos (créditos de filme) já entra separada, um logo por imagem. Nas outras, use **Separar**. **Original** traz de volta a imagem como veio; ela fica guardada até sair da folha.
 
 ## Para o adulto
 
