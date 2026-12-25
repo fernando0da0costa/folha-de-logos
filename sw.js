@@ -1,5 +1,5 @@
 // Com internet, busca a versão nova. Sem internet (ou se demorar), usa a cópia guardada.
-const CACHE = 'folha-de-logos-v7';
+const CACHE = 'folha-de-logos-v8';
 const IA = 'folha-de-logos-ia-1';      // modelo: grande e não muda, fica guardado entre versões
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png'];
 

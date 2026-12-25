@@ -50,6 +50,7 @@ svg{fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-l
 .tile img{position:absolute;inset:0;margin:auto;width:calc((100% - var(--mm)*var(--p)*2)*var(--z));height:calc((100% - var(--mm)*var(--p)*2)*var(--z));object-fit:contain;display:block;pointer-events:none}
 .tile>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
 .tile.sel{z-index:3;outline:5px solid var(--pick);outline-offset:2px;overflow:visible}
+.tile.dream::after{content:"";position:absolute;right:6px;top:6px;width:34px;height:34px;border-radius:50%;background:#fffc;border:6px solid var(--rule);border-top-color:var(--pick);animation:roda 1s linear infinite}
 .tile.move{z-index:5;opacity:.85;transform-origin:center;box-shadow:0 8px 24px #0005}
 .tile.into{outline:5px dashed var(--pick);outline-offset:-5px;z-index:2}
 .page:has(.sel),.page:has(.move){overflow:visible}
@@ -164,7 +165,7 @@ dialog.full{width:100vw;height:100dvh;max-width:none;max-height:none;border-radi
 
 @media print{
   html,body{display:block;height:auto;overflow:visible;background:#fff!important}
-  #topBar,#dock,dialog,.empty,.grip,#wait{display:none!important}
+  #topBar,#dock,dialog,.empty,.grip,#wait,.tile::after{display:none!important}
   .mat{display:block;padding:0;background:none;overflow:visible}
   #sheets{--mm:1mm!important;display:block;margin:0;opacity:1!important}
   .tile{outline:0!important}
@@ -324,7 +325,7 @@ const COLORS = [['#ffffff','Branco'],['#000000','Preto'],['#e53935','Vermelho'],
   ['#43a047','Verde'],['#1e88e5','Azul'],['#8e24aa','Roxo'],['#ec407a','Rosa']];
 const MAX = 2000;      // lado maior da imagem processada, em pixels
 const MIN = 1400;      // imagem menor que isto é ampliada
-const VERSION = '7 (25/12/2026)';
+const VERSION = '8 (25/12/2026)';
 const MARGIN = 5;      // margem da folha, em mm
 const HP = 15;         // muitas HP jato de tinta não imprimem os últimos 12,7 a 14,5 mm da folha
 let PAD = 1.5;       // respiro entre a linha e a imagem, em mm
@@ -603,7 +604,7 @@ function net(img){
       brain.onmessage=e=>{ const q=asks.get(e.data.id); asks.delete(e.data.id); if(q) e.data.erro?q.no(new Error(e.data.erro)):q.ok(e.data.out); };
       brain.onerror=()=>{ asks.forEach(q=>q.no(new Error('modelo parou'))); asks.clear(); brain=null; };
     }
-    const id=++askId; asks.set(id,{ok,no}); brain.postMessage({id,px:img.data}); setTimeout(()=>{ if(asks.delete(id)) no(new Error('demorou')); },90000);
+    const id=++askId; asks.set(id,{ok,no}); brain.postMessage({id,px:img.data}); setTimeout(()=>{ if(asks.delete(id)) no(new Error('demorou')); },240000);
   });
 }
 async function think(src){                  // devolve {w,h,a}: chance (0..255) de cada ponto ser do objeto
@@ -661,20 +662,36 @@ function snug(src,m,tol){
   return out;
 }
 
+/* Fila da IA: trabalha por trás, sem travar os botões */
+const minds=new Map(), failed=new Set(); let dreaming=null;
+async function dream(){
+  if(dreaming) return;
+  for(;;){
+    const it=items.find(i=>i.later&&!failed.has(i.id)); if(!it) break;
+    dreaming=it.id; badge();
+    try{ if(!minds.has(it.id)) minds.set(it.id, await think(await decode(it.blob))); }catch(e){ failed.add(it.id); console.warn('IA:',e.message); continue; }
+    while(busy||qRun||$('dlg').open||$('board').open) await new Promise(q=>setTimeout(q,300));       // não troca a imagem no meio de um ajuste
+    const now=items.find(i=>i.id===it.id); if(!now||!now.later) continue;
+    try{ await build(now); }catch(e){} now.later=false; dreaming=null; render(); dreaming=it.id;
+  }
+  dreaming=null; badge();
+}
+function badge(){ for(const q of spots.values()) q.b.classList.toggle('dream',!!dreaming&&!!q.it.later&&!failed.has(q.it.id)); }
 /* Processa um item e guarda o PNG recortado */
 async function build(it, src, keepRaw){
   src = src || await decode(it.blob);
-  let res;
+  let res; it.ai = it.ai || minds.get(it.id) || null;
   if(!it.remove || it.how!=='ia') res = cut(src, it, keepRaw);
-  if(it.remove && (it.how==='ia' || (!it.how && res.messy))){
+  if(it.remove && (it.how==='ia' || (!it.how && res.messy && it.ai))){
     try{
-      if(!it.ai) it.ai = await think(src);
+      if(!it.ai){ it.ai = await think(src); minds.set(it.id,it.ai); }
       const sure = it.ai.a.reduce((c,v)=>c+(v>127),0)/it.ai.a.length;
       if(sure>.015 && sure<.97){ res = cut(src, {...it, soft:snug(src,it.ai,it.tol)}, keepRaw); it.how='ia'; }
     }catch(e){ console.warn('IA:',e.message); }
     if(!res) res = cut(src, it, keepRaw);
   }
   if(!it.how && it.remove && !res.messy) it.how='cor';
+  it.later = !it.how && it.remove && !it.ai;      // foto: mostra o corte por cor já, e a IA melhora depois
   let raw = res.raw;
   it.gone = !!res.empty;
   if(res.empty) res = cut(src, {...it, remove:false, ops:[]});   // sumiu tudo: volta a original
@@ -684,7 +701,7 @@ async function build(it, src, keepRaw){
   const c = document.createElement('canvas'); c.width=w; c.height=h;
   c.getContext('2d').drawImage(full,l,t,w,h,0,0,w,h);
   const blob = await new Promise(r=>c.toBlob(r,'image/png'));
-  it.mask=shrink(c); it.cutKey=''; if(it===cur) cutRes=res;
+  it.out=blob; it.outNew=true; it.mask=shrink(c); it.cutKey=''; if(it===cur) cutRes=res;
   const url0=it.url; if(url0 && ![...hist,...ahead,...kept2].some(q=>q.items.some(i=>i.url===url0))) URL.revokeObjectURL(url0);
   it.url = URL.createObjectURL(blob); it.w=w; it.h=h;
   return raw && !it.gone ? paint({data:raw}, tintOf(it), invOf(it)) : full;
@@ -926,7 +943,7 @@ e.setAttribute('aria-label','Colocar imagens'); e.innerHTML=`<span><svg viewBox=
     }
     return pg;
   }));
-  glide(old); showBar();
+  glide(old); showBar(); badge(); if(!busy) dream();
   const has=items.length>0;
   $('tone').setAttribute('aria-pressed',cfg.tint==='orig');
   keep();
@@ -960,7 +977,7 @@ function unmark(){ if(hist.length && hist[hist.length-1].sign===sign()){ hist.po
 function travel(from,to){
   if(bgOpen) endBg(); const h=from.pop(); if(!h) return render(); to.push(photo());
   const now=new Map(items.map(i=>[i.id,i])), k=sel&&sel.key;
-  items=h.items; items.forEach(i=>{ if(!now.has(i.id)||now.get(i.id).blob!==i.blob) i.fresh=true; });
+  items=h.items; items.forEach(i=>{ i.outNew=true; if(!now.has(i.id)||now.get(i.id).blob!==i.blob) i.fresh=true; });
   Object.assign(cfg,h.cfg); memo=h.memo; const it=k&&items.find(i=>i.id===+k.split('#')[0]); sel=it?{it,key:k}:null; syncUi(); render();
 }
 $('undoAll').onclick=()=>travel(hist,ahead); $('redoAll').onclick=()=>travel(ahead,hist);
@@ -1435,11 +1452,12 @@ let store=null, kept=new Set(), timer;
 const tx=(mode,job)=>new Promise((ok,no)=>{ const t=store.transaction('f',mode), q=job(t.objectStore('f')); t.oncomplete=()=>ok(q&&q.result); t.onerror=t.onabort=()=>no(t.error); });
 function keep(){ if(!store) return; clearTimeout(timer); timer=setTimeout(writeAll,400); }
 function writeAll(){
-  const now=new Set(items.map(i=>i.id)), meta={memo:{key:memo.key,set:memo.set,tree:memo.tree},cfg:{...cfg},items:items.map(({id,name,how,ai,remove,holes,tol,ops,bg,tint,inv,copies,k})=>({id,name,how,ai,remove,holes,tol,ops,bg,tint,inv,copies,k}))};
+  const now=new Set(items.map(i=>i.id)), meta={memo:{key:memo.key,set:memo.set,tree:memo.tree},cfg:{...cfg},items:items.map(({id,name,how,ai,remove,holes,tol,ops,bg,tint,inv,copies,k,w,h,light,hard,mask,later})=>({id,name,how,ai,remove,holes,tol,ops,bg,tint,inv,copies,k,w,h,light,hard,mask,later}))};
   return tx('readwrite',f=>{
     f.put(meta,'meta');
     for(const i of items) if(!kept.has(i.id)||i.fresh){ f.put(i.blob,i.id); i.fresh=false; }
-    for(const id of kept) if(!now.has(id)) f.delete(id);
+    for(const i of items) if(i.outNew&&i.out){ f.put(i.out,'o'+i.id); i.outNew=false; }
+    for(const id of kept) if(!now.has(id)){ f.delete(id); f.delete('o'+id); }
   }).then(()=>{ kept=now; }).catch(()=>{});
 }
 function syncUi(){
@@ -1460,7 +1478,10 @@ async function wake(){
         for(const m of meta.items){
           $('status').textContent=`${back.length+1} de ${meta.items.length}`;
           store=db; const blob=await tx('readonly',f=>f.get(m.id)).catch(()=>null); store=null;
-          if(!blob) continue; const it={...m,blob}; try{ await build(it); back.push(it); kept.add(m.id); }catch(e){}
+          if(!blob) continue; const it={...m,blob}; try{
+            store=db; const out=m.mask&&await tx('readonly',f=>f.get('o'+m.id)).catch(()=>null); store=null;
+            if(out){ it.out=out; it.url=URL.createObjectURL(out); it.cutKey=''; } else await build(it);       // já recortada: abre na hora
+            back.push(it); kept.add(m.id); }catch(e){}
         }
         items=[...back,...items]; if(meta.memo&&meta.memo.tree) memo={key:'',set:meta.memo.set,tree:meta.memo.tree,tiles:null,still:meta.memo.key}; nextId=Math.max(nextId,...items.map(i=>i.id+1)); busy--;
       }
