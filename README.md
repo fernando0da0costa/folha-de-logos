@@ -31,6 +31,8 @@ Toque em **Instalar aplicativo** na página. Depois de aberta uma vez, funciona 
 - **Encaixe:** em **Máximo**, cada imagem mantém a proporção dela e a folha é preenchida ao máximo. Em **Quadrados**, todas ficam em quadrados iguais.
 - **Tamanho:** tudo cabe em 1 folha A4. Para imagens maiores em várias folhas, desligue **Caber tudo em 1 folha**.
 - **Tamanho de cada imagem:** toque nela e use − e +, ou puxe a bolinha do canto. As outras se reencaixam para continuar enchendo a folha.
+- **Linha para cortar:** **Quadrado**, **Contorno** (segue o formato do desenho, na distância que você escolher) ou **Sem linha**. Com o contorno ligado, **Salvar** também gera um SVG em milímetros para cortadora a laser.
+- **Pedaços:** circule ou toque em partes de uma imagem grande e cada uma vira uma imagem na folha.
 - **Recorte:** na imagem escolhida, **Recortar** corta com moldura, **Borracha** apaga com o dedo ou mouse e **Apagar cor** tira um pedaço da mesma cor.
 - **Fundo de cada imagem:** em **Fundo**, escolha tirar pouco ou muito e a cor. **Voltar ao normal** desfaz.
 - **Nada se perde:** imagem tirada pode ser trazida de volta, e a folha fica guardada no aparelho ao fechar a página.

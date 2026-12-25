@@ -120,6 +120,10 @@ details.more[open]>summary::before{transform:rotate(45deg)}
 #barBg .sw,#barBg .row{grid-column:1/-1;justify-content:center}
 .row{display:flex;gap:8px;flex-wrap:wrap}
 .pm{display:flex;align-items:center;gap:10px;font-weight:700}
+.seg.four{grid-template-columns:repeat(4,1fr)}.seg.four button,#lines button{font-size:15px;padding:4px 2px;line-height:1.15}
+#marks{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+#marks *{fill:#ff7a1a33;stroke:#ff7a1a;stroke-width:3px;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+.tile svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 #brushBox{align-items:center}#brushBox input{flex:1}
 .tile.sel{z-index:3;outline:3px solid #ff7a1a;outline-offset:1px;overflow:visible}
 .grip{position:absolute;right:-22px;bottom:-22px;width:44px;height:44px;touch-action:none;cursor:nwse-resize}
@@ -148,7 +152,7 @@ body.picked .mat{padding-bottom:110px}
   #bar{left:0;right:0;bottom:0;transform:none;width:auto;max-width:none;border-radius:16px 16px 0 0;display:block;
     padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
   #barMain{display:grid;grid-template-columns:1fr 1fr 1fr}
-  #bar .sz,#bAuto,#bEnd{grid-column:1/-1}#bar .sz{justify-content:space-between}
+  #bar .sz,#bAuto{grid-column:1/-1}#bEnd{grid-column:span 2}#bar .sz{justify-content:space-between}
   #bar .btn{padding:4px 6px;line-height:1.15}
   #barBg{grid-template-columns:1fr;gap:4px}
   #barBg .sw{flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;padding:7px}#barBg .sw>*{flex:none}
@@ -191,11 +195,14 @@ body.picked .mat{padding-bottom:110px}
     <div class="opts">
       <div class="seg" id="colorSeg"><button data-c="pb">Preto e branco</button><button data-c="orig">Colorido</button></div>
       <button class="btn" id="install" hidden>Instalar aplicativo</button>
+      <div class="group"><span class="lab">Linha para cortar</span>
+        <div class="seg three" id="lines"><button data-l="box">Quadrado</button><button data-l="cut">Contorno</button><button data-l="none">Sem linha</button></div></div>
       <details class="more"><summary>Mais opções</summary><div class="opts in">
       <div class="group">
         <span class="lab">Encaixe</span>
         <div class="seg" id="fit"><button data-f="max" aria-pressed="true">Máximo</button><button data-f="sq" aria-pressed="false">Quadrados</button></div>
-        <label class="switch">Mostrar linhas <input type="checkbox" id="squares" checked></label>
+        <div id="offBox"><label class="lab" for="off">Distância do contorno <output id="offOut"></output></label>
+        <input type="range" id="off" min="0.5" max="8" step="0.5" value="2"></div>
         <div id="lineBox" class="group"><span class="lab">Cor da linha</span><div class="sw" id="lineSw"></div></div>
       </div>
 
@@ -249,8 +256,9 @@ body.picked .mat{padding-bottom:110px}
     <div class="sz"><button id="smaller" aria-label="Diminuir">−</button><output id="dim"></output><button id="bigger" aria-label="Aumentar">+</button></div>
     <button class="btn small" id="bBg">Fundo</button>
     <button class="btn small" id="bCrop">Recortar</button>
-    <button class="btn small bad" id="bDel">Tirar</button>
+    <button class="btn small" id="bPiece">Pedaços</button>
     <button class="btn small" id="bAuto">Voltar ao tamanho normal</button>
+    <button class="btn small bad" id="bDel">Tirar</button>
     <button class="btn small go" id="bEnd">Pronto</button>
   </div>
   <div id="barBg" hidden>
@@ -266,6 +274,7 @@ body.picked .mat{padding-bottom:110px}
     <h2>Salvar a folha</h2>
     <button class="btn go big" id="pdf">PDF<small>Melhor para imprimir</small></button>
     <button class="btn big" id="png">Imagem<small>Para guardar ou mandar para alguém</small></button>
+    <button class="btn big" id="svg" hidden>Arquivo de corte<small>SVG para cortadora a laser</small></button>
     <button class="btn small" id="saveNo">Voltar</button>
   </div>
 </dialog>
@@ -283,8 +292,8 @@ body.picked .mat{padding-bottom:110px}
 <dialog id="dlg" aria-label="Ajustar imagem">
   <div class="ed">
     <div class="stage">
-      <div class="seg three" id="tools"><button data-t="crop">Recortar</button><button data-t="brush">Borracha</button><button data-t="tap">Apagar cor</button></div>
-      <div class="cv" id="cvBox"><div id="cvIn"><canvas id="cv"></canvas><div id="ring" hidden></div>
+      <div class="seg four" id="tools"><button data-t="crop">Recortar</button><button data-t="brush">Borracha</button><button data-t="tap">Apagar cor</button><button data-t="piece">Pedaços</button></div>
+      <div class="cv" id="cvBox"><div id="cvIn"><canvas id="cv"></canvas><svg id="marks" viewBox="0 0 1 1" preserveAspectRatio="none"></svg><div id="ring" hidden></div>
         <div id="crop"><i data-h="tl"></i><i data-h="tr"></i><i data-h="bl"></i><i data-h="br"></i><i data-h="t"></i><i data-h="b"></i><i data-h="l"></i><i data-h="r"></i></div></div></div>
       <label id="brushBox" class="lab" hidden>Borracha <input type="range" id="brush" min="1" max="30" value="8"></label>
       <p class="hint" id="edHint"></p>
@@ -320,13 +329,14 @@ const $ = id => document.getElementById(id);
 const COLORS = [['#ffffff','Branco'],['#000000','Preto'],['#e53935','Vermelho'],['#fb8c00','Laranja'],['#fdd835','Amarelo'],
   ['#43a047','Verde'],['#1e88e5','Azul'],['#8e24aa','Roxo'],['#ec407a','Rosa']];
 const MAX = 2000;      // lado maior da imagem processada, em pixels
+const MIN = 1400;      // imagem menor que isto é ampliada
 const MARGIN = 5;      // margem da folha, em mm
-const PAD = 1.5;       // respiro entre a linha e a imagem, em mm
-const cfg = {orient:'p', auto:true, size:290, gap:2, fit:'max', squares:true, line:'#000000', bg:'auto', tint:'pb', inv:true};
-let items = [], nextId = 1, cur = null, work = null, busy = 0, sel = null, tool = 'crop';
+let PAD = 1.5;       // respiro entre a linha e a imagem, em mm
+const cfg = {orient:'p', auto:true, size:290, gap:2, fit:'max', lines:'box', offset:2, line:'#000000', bg:'auto', tint:'pb', inv:true};
+let items = [], nextId = 1, cur = null, work = null, busy = 0, sel = null, tool = 'crop', cutRes = null, made = [];
 
 /* ---------- 1. Leitura da imagem ---------- */
-async function decode(blob){
+async function decode(blob, max=MAX){
   const url = URL.createObjectURL(blob);
   try{
     const img = new Image();
@@ -334,13 +344,15 @@ async function decode(blob){
     await img.decode();
     let w = img.naturalWidth || 1000, h = img.naturalHeight || 1000;
     const svg = blob.type === 'image/svg+xml';
-    const k = svg ? MAX/Math.max(w,h) : Math.min(1, MAX/Math.max(w,h));
+    const big = Math.max(w,h);
+    // imagem pequena é ampliada antes do corte: a borda sai lisa em vez de quadriculada
+    const k = svg ? max/big : big>max ? max/big : big<MIN ? Math.min(6, MIN/big) : 1;
     w = Math.max(1, Math.round(w*k)); h = Math.max(1, Math.round(h*k));
     const c = document.createElement('canvas'); c.width = w; c.height = h;
     const x = c.getContext('2d', {willReadFrequently:true});
     x.imageSmoothingQuality = 'high';
     x.drawImage(img, 0, 0, w, h);
-    return x.getImageData(0, 0, w, h);
+    const out = x.getImageData(0, 0, w, h); out.k = svg ? 1 : Math.max(1, k); return out;
   } finally { URL.revokeObjectURL(url); }
 }
 
@@ -448,47 +460,79 @@ function cut(src, o, keepRaw){
     if(regions.length<250) flood({lo:c,hi:c}, v => v(p));
   }
 
-  /* 4. Borda suave: o pixel da borda é mistura  P = B + a*(F-B).
-     Acha F (cor do logo ali perto), calcula a e tira o resto do fundo. */
+  /* 4. Borda nítida: perto do corte, o pixel é mistura  P = B + a*(F-B)  (B = fundo, F = cor do logo).
+     Anda da beirada para dentro até a cor firmar (F), calcula a, alisa e aumenta o contraste de a. */
+  const k=src.k||1, crisp=v=>Math.max(0,Math.min(1,(v-.5)*Math.max(1.5,k*1.3)+.5));
   if(regions.length){
-    let edge = [];
-    const mark = new Uint8Array(n);
-    const near = (p,test) => { const x=p%w; return (x&&test(p-1))||(x<w-1&&test(p+1))||(p>=w&&test(p-w))||(p<n-w&&test(p+w)); };
-    for(let p=0;p<n;p++) if(!mask[p] && near(p,q=>mask[q])){ mark[p]=1; edge.push(p); }
-    const first = edge.length;
-    for(let e=0;e<first;e++){
-      const p=edge[e], x=p%w;
-      for(const q of [x?p-1:-1, x<w-1?p+1:-1, p-w, p+w]) if(q>=0&&q<n&&!mask[q]&&!mark[q]){ mark[q]=1; edge.push(q); }
-    }
-    for(const p of edge){
-      const i=p*4, x=p%w, y=(p/w)|0; let id=0, F=-1, best=0, B, other=0;
-      const x0=Math.max(0,x-3), x1=Math.min(w-1,x+3), y0=Math.max(0,y-3), y1=Math.min(h-1,y+3);
-      let bd=99;
-      for(let v=y0;v<=y1;v++) for(let u=x0;u<=x1;u++){
-        const q=v*w+u; if(mask[q]){ const k=Math.abs(u-x)+Math.abs(v-y); if(k<bd){ bd=k; id=mask[q]; B=nearest(regions[id-1],q*4); } }
+    const R=Math.min(16,Math.ceil(2.5*k)+2), dist=new Uint8Array(n), own=new Uint8Array(n), edge=[];
+    const add=(p,q,v)=>{ if(q>=0&&q<n&&!mask[q]&&!dist[q]){ dist[q]=v; own[q]=mask[p]||own[p]; edge.push(q); } };
+    const spread=(p,v)=>{ const x=p%w; if(x) add(p,p-1,v); if(x<w-1) add(p,p+1,v); add(p,p-w,v); add(p,p+w,v); };
+    for(let p=0;p<n;p++) if(mask[p]) spread(p,1);
+    for(let v=2,a=0;v<=R;v++){ const b=edge.length; for(;a<b;a++) spread(edge[a],v); }
+    const al=new Float32Array(n).fill(1), from=new Int32Array(edge.length).fill(-1);
+    for(let p=0;p<n;p++) if(mask[p]) al[p]=0;
+    const z=Math.max(1,Math.round(k)), ink=new Uint8ClampedArray(edge.length*3), steps=[-1,1,-w,w,-w-1,-w+1,w-1,w+1];
+    edge.forEach((p,e)=>{
+      const i=p*4, x=p%w, y=(p/w)|0, B=nearest(regions[own[p]-1],i);
+      const far=q=>Math.hypot(s[q*4]-B[0],s[q*4+1]-B[1],s[q*4+2]-B[2]);
+      if(regions.length>1){                 // fiapo entre duas partes apagadas: é só mistura das duas cores
+        let other=0; const z=Math.min(R,6);
+        for(let v=Math.max(0,y-z);v<=Math.min(h-1,y+z)&&!other;v++) for(let u=Math.max(0,x-z);u<=Math.min(w-1,x+z);u++){ const m=mask[v*w+u]; if(m&&m!==own[p]){ other=m; break; } }
+        if(other){
+          const c=regions[other-1].lo, g=[c[0]-B[0],c[1]-B[1],c[2]-B[2]], v=[s[i]-B[0],s[i+1]-B[1],s[i+2]-B[2]];
+          const a=Math.max(0,Math.min(1,(g[0]*v[0]+g[1]*v[1]+g[2]*v[2])/(g[0]**2+g[1]**2+g[2]**2||1)));
+          if(Math.hypot(v[0]-a*g[0],v[1]-a*g[1],v[2]-a*g[2])<60){ al[p]=0; return; }
+        }
       }
-      if(!id) continue;
-      for(let v=y0;v<=y1&&!other;v++) for(let u=x0;u<=x1;u++){ const m=mask[v*w+u]; if(m&&m!==id){ other=m; break; } }
-      if(other){                            // fiapo entre duas partes apagadas: é só mistura das duas cores
-        const e=regions[other-1].lo, g=[e[0]-B[0],e[1]-B[1],e[2]-B[2]], c=[s[i]-B[0],s[i+1]-B[1],s[i+2]-B[2]];
-        const a=Math.max(0,Math.min(1,(g[0]*c[0]+g[1]*c[1]+g[2]*c[2])/(g[0]**2+g[1]**2+g[2]**2||1)));
-        if(Math.hypot(c[0]-a*g[0],c[1]-a*g[1],c[2]-a*g[2])<60){ d[i+3]=0; continue; }
+      let q=p, fq=far(p);
+      for(let t=0;t<R+3;t++){
+        const qx=q%w; let best=-1, bd=dist[q]||99;
+        for(const st of steps){
+          const m=q+st; if(m<0||m>=n||Math.abs(m%w-qx)>1||mask[m]) continue;
+          const dm=dist[m]||98; if(dm>bd||(best<0&&dm===bd&&far(m)>fq*1.04)){ bd=dm; best=m; }
+        }
+        if(best<0) break;
+        const f=far(best); if(f<fq*1.03){ if(f>fq) q=best; if(t>0) break; }
+        if(f>fq){ q=best; fq=f; } else break;
       }
-      for(let v=y0;v<=y1;v++) for(let u=x0;u<=x1;u++){
-        const q=v*w+u; if(mask[q]) continue;
-        const j=q*4, D=(s[j]-B[0])**2+(s[j+1]-B[1])**2+(s[j+2]-B[2])**2;
-        if(D>best){ best=D; F=j; }
+      for(let t=0;t<k*1.2;t++){              // passa do anel de sujeira que o JPG deixa na beirada
+        let best=-1, bd=dist[q]||99; const qx=q%w;
+        for(const st of steps){ const m=q+st; if(m<0||m>=n||Math.abs(m%w-qx)>1||mask[m]) continue; const dm=dist[m]||98; if(dm>bd){ bd=dm; best=m; } }
+        if(best<0 || Math.abs(far(best)-fq)>fq*.12) break; q=best;
       }
-      if(F<0 || best<400) continue;
-      const f=[s[F]-B[0],s[F+1]-B[1],s[F+2]-B[2]], c=[s[i]-B[0],s[i+1]-B[1],s[i+2]-B[2]];
-      const a=(f[0]*c[0]+f[1]*c[1]+f[2]*c[2])/best;
-      const res=Math.hypot(c[0]-a*f[0],c[1]-a*f[1],c[2]-a*f[2]);
-      if(a>=.97 || res>40) continue;        // cor própria do logo: deixa como está
-      d[i]=s[F]; d[i+1]=s[F+1]; d[i+2]=s[F+2]; d[i+3]=a<.06?0:Math.round(a*s[i+3]);
-    }
+      const f=[0,0,0], qx=q%w, qy=(q/w)|0; let m=0;             // cor média ali dentro
+      for(let v=Math.max(0,qy-z);v<=Math.min(h-1,qy+z);v++) for(let u=Math.max(0,qx-z);u<=Math.min(w-1,qx+z);u++){
+        const g=v*w+u; if(mask[g]||(dist[g]||99)<(dist[q]||99)) continue; f[0]+=s[g*4]; f[1]+=s[g*4+1]; f[2]+=s[g*4+2]; m++; }
+      for(let v=0;v<3;v++){ f[v]/=m; ink[e*3+v]=f[v]; f[v]-=B[v]; }
+      fq=Math.hypot(...f); if(fq<18) return;
+      const c=[s[i]-B[0],s[i+1]-B[1],s[i+2]-B[2]];
+      const a=(f[0]*c[0]+f[1]*c[1]+f[2]*c[2])/(fq*fq);
+      if(Math.hypot(c[0]-a*f[0],c[1]-a*f[1],c[2]-a*f[2])>70) return;       // cor própria do logo
+      al[p]=Math.max(0,Math.min(1,a)); from[e]=1;
+    });
+    edge.forEach((p,e)=>{
+      const x=p%w, y=(p/w)|0; let sum=0, m=0;
+      for(let v=Math.max(0,y-z);v<=Math.min(h-1,y+z);v++) for(let u=Math.max(0,x-z);u<=Math.min(w-1,x+z);u++){ sum+=al[v*w+u]; m++; }
+      const i=p*4; if(from[e]>0){ d[i]=ink[e*3]; d[i+1]=ink[e*3+1]; d[i+2]=ink[e*3+2]; }
+      d[i+3]=Math.round(crisp(k>1.5 ? al[p]*.12+sum/m*.88 : al[p]*.5+sum/m*.5)*s[i+3]);
+    });
     for(let p=0;p<n;p++) if(mask[p]) d[p*4+3]=0;
-  }
 
+    // Sujeira solta: ilhas minúsculas, ou pequenas e quase da cor do fundo
+    const seen=new Uint8Array(n), b0=regions[0].lo;
+    for(let p=0;p<n;p++){
+      if(seen[p]||d[p*4+3]<20) continue;
+      let top=0, len=0, tone=0; stack[top++]=p; seen[p]=1; const isle=[];
+      while(top){
+        const q=stack[--top], x=q%w; len++;
+        if(len<n*1.5e-4){ isle.push(q); tone+=Math.hypot(s[q*4]-b0[0],s[q*4+1]-b0[1],s[q*4+2]-b0[2]); }
+        for(const m of [x?q-1:-1,x<w-1?q+1:-1,q-w,q+w]) if(m>=0&&m<n&&!seen[m]&&d[m*4+3]>=20){ seen[m]=1; stack[top++]=m; }
+      }
+      if(len<n*1.5e-5 || (len<n*1.5e-4 && tone/len<110)) for(const q of isle) d[q*4+3]=0;
+    }
+  } else if(already && k>1.5){
+    for(let i=3;i<n*4;i+=4) if(d[i]&&d[i]<255) d[i]=crisp(d[i]/255)*255;
+  }
   const strokes=o.ops.filter(q=>q.t==='brush'), crop=cropOf(o);
   if(strokes.length){                       // borracha: desenha os riscos e zera embaixo
     const c=document.createElement('canvas'); c.width=w; c.height=h; const x=c.getContext('2d');
@@ -552,6 +596,7 @@ async function build(it, src, keepRaw){
   const c = document.createElement('canvas'); c.width=w; c.height=h;
   c.getContext('2d').drawImage(full,l,t,w,h,0,0,w,h);
   const blob = await new Promise(r=>c.toBlob(r,'image/png'));
+  it.mask=shrink(c); it.cutKey=''; if(it===cur) cutRes=res;
   if(it.url) URL.revokeObjectURL(it.url);
   it.url = URL.createObjectURL(blob); it.w=w; it.h=h;
   return raw && !it.gone ? paint({data:raw}, tintOf(it), invOf(it)) : full;
@@ -563,6 +608,65 @@ async function build(it, src, keepRaw){
    então a árvore inteira tem uma conta exata. A busca troca pedaços da árvore e guarda
    a versão em que cada imagem fica mais perto da área que deveria ter. */
 const FILL = 14;       // quanto vale encher a folha, contra deixar todas do mesmo tamanho
+/* ---------- Contorno para corte ----------
+   Mede a distância de cada ponto até o desenho e liga os pontos que estão a X mm dele. */
+const zoomOf = it => cfg.fit==='sq' ? Math.min(1,it.k) : 1;
+function picIn(t){                          // onde a imagem fica dentro do espaço dela, em mm
+  const z=zoomOf(t.it), q=Math.min((t.w-2*PAD)*z/t.it.w,(t.h-2*PAD)*z/t.it.h), w=t.it.w*q, h=t.it.h*q;
+  return {x:(t.w-w)/2, y:(t.h-h)/2, w, h};
+}
+function shrink(c){                         // silhueta pequena, só para o contorno
+  const q=Math.min(1,220/Math.max(c.width,c.height)), m=document.createElement('canvas');
+  m.width=Math.max(1,Math.round(c.width*q)); m.height=Math.max(1,Math.round(c.height*q));
+  const x=m.getContext('2d'); x.imageSmoothingQuality='high'; x.drawImage(c,0,0,m.width,m.height);
+  const d=x.getImageData(0,0,m.width,m.height).data, a=new Uint8Array(m.width*m.height);
+  for(let i=0;i<a.length;i++) a[i]=d[i*4+3]>110?1:0;
+  // o que não encosta no lado de fora é miolo: preenche, para cortar só por fora
+  const w=m.width,h=m.height,out=new Uint8Array(w*h),st=[]; const go=p=>{ if(!a[p]&&!out[p]){ out[p]=1; st.push(p); } };
+  for(let u=0;u<w;u++){ go(u); go((h-1)*w+u); } for(let y=0;y<h;y++){ go(y*w); go(y*w+w-1); }
+  while(st.length){ const p=st.pop(), u=p%w; if(u) go(p-1); if(u<w-1) go(p+1); if(p>=w) go(p-w); if(p<w*h-w) go(p+w); }
+  for(let i=0;i<a.length;i++) a[i]=out[i]?0:1;
+  return {w,h,a};
+}
+function distances(f,w,h){                  // distância ao quadrado, exata, em duas passadas
+  const N=Math.max(w,h), v=new Int32Array(N), z=new Float64Array(N+1), g=new Float64Array(N);
+  const line=(o,st,n)=>{
+    for(let i=0;i<n;i++) g[i]=f[o+i*st];
+    let k=0; v[0]=0; z[0]=-1e20; z[1]=1e20;
+    for(let q=1;q<n;q++){
+      let x; while((x=((g[q]+q*q)-(g[v[k]]+v[k]*v[k]))/(2*q-2*v[k]))<=z[k]) k--;
+      v[++k]=q; z[k]=x; z[k+1]=1e20;
+    }
+    k=0; for(let q=0;q<n;q++){ while(z[k+1]<q) k++; f[o+q*st]=(q-v[k])**2+g[v[k]]; }
+  };
+  for(let x=0;x<w;x++) line(x,w,h); for(let y=0;y<h;y++) line(y*w,1,w);
+}
+function outline(it,wmm){                   // caminho SVG em mm, com a origem no canto da imagem
+  const key=wmm.toFixed(1)+'|'+cfg.offset; if(it.cutKey===key) return it.cutPath;
+  const M=it.mask, cell=wmm/M.w, iso=Math.max(.6,cfg.offset/cell), m=Math.ceil(iso)+3, w=M.w+2*m, h=M.h+2*m, f=new Float64Array(w*h).fill(1e9);
+  for(let y=0;y<M.h;y++) for(let x=0;x<M.w;x++) if(M.a[y*M.w+x]) f[(y+m)*w+x+m]=0;
+  distances(f,w,h); for(let i=0;i<f.length;i++) f[i]=Math.sqrt(f[i])-iso;
+  const go=new Map(), at={}, T=[,'LB','BR','LR','RT','LBRT','BT','LT','TL','TB','TLBR','TR','RL','RB','BL'];
+  const pt=(x,y,e)=>{
+    const [i,j,k]=e==='T'?[x,y,0]:e==='B'?[x,y+1,0]:e==='L'?[x,y,1]:[x+1,y,1], id=(j*w+i)*2+k;
+    if(!at[id]){ const a=f[j*w+i], b=k?f[(j+1)*w+i]:f[j*w+i+1], q=a/(a-b); at[id]=k?[i,j+q]:[i+q,j]; } return id;
+  };
+  for(let y=0;y<h-1;y++) for(let x=0;x<w-1;x++){
+    const o=y*w+x, c=(f[o]<0)*8+(f[o+1]<0)*4+(f[o+w+1]<0)*2+(f[o+w]<0), q=T[c]; if(!q) continue;
+    for(let i=0;i<q.length;i+=2) go.set(pt(x,y,q[i]),pt(x,y,q[i+1]));
+  }
+  let d='';
+  while(go.size){
+    let id=go.keys().next().value, p=[]; while(go.has(id)){ p.push(at[id]); const n=go.get(id); go.delete(id); id=n; }
+    let area=0; p.forEach((a,i)=>{ const b=p[(i+1)%p.length]; area+=a[0]*b[1]-b[0]*a[1]; });
+    if(area<8) continue;                    // buraco: não corta por dentro
+    for(let t=0;t<2;t++) p=p.map((_,i)=>{ let X=0,Y=0; for(let k=-2;k<=2;k++){ const a=p[(i+k+p.length)%p.length]; X+=a[0]; Y+=a[1]; } return [X/5,Y/5]; });
+    p=p.filter((_,i)=>i%2===0).map(a=>[(a[0]-m+.5)*cell,(a[1]-m+.5)*cell]);
+    const mid=(a,b)=>`${((a[0]+b[0])/2).toFixed(2)} ${((a[1]+b[1])/2).toFixed(2)}`, L=p.length;
+    d+='M'+mid(p[L-1],p[0])+p.map((a,i)=>`Q${a[0].toFixed(2)} ${a[1].toFixed(2)} ${mid(a,p[(i+1)%L])}`).join('')+'Z';
+  }
+  it.cutKey=key; it.cutPath=d; return d;
+}
 let memo = {key:'', set:'', tree:null, tiles:null};
 function shares(list){                      // área desejada de cada imagem, em mm² (k = tamanho pedido)
   const [W,H]=area(), t=list.reduce((x,i)=>x+i.k*i.k,0);
@@ -570,7 +674,7 @@ function shares(list){                      // área desejada de cada imagem, em
 }
 function packTree(list, W, H, g){
   const n=list.length, P=2*PAD, N=2*n-1, set=list.map(i=>i.id).join()+'|'+W;
-  const key=set+'|'+g+'|'+list.map(i=>(i.w/i.h).toFixed(4)+'x'+i.k.toFixed(4)).join();
+  const key=set+'|'+g+'|'+PAD+'|'+list.map(i=>(i.w/i.h).toFixed(4)+'x'+i.k.toFixed(4)).join();
   if(key===memo.key) return memo.tiles.map(t=>({...t}));
   const rho=list.map(i=>i.w/i.h), goal=shares(list), wt=list.map(i=>i.k===1?1:Math.max(6,n/2));
   const L=new Int16Array(N), R=new Int16Array(N), up=new Int16Array(N), op=new Uint8Array(N);
@@ -648,6 +752,7 @@ function packTree(list, W, H, g){
 const paper = () => cfg.orient==='p' ? [210,297] : [297,210];
 const area = () => paper().map(v=>v-2*MARGIN);
 function layout(){
+  PAD = cfg.lines==='cut' ? cfg.offset+.6 : 1.5;
   const [pw,ph] = paper();
   const W=pw-2*MARGIN, H=ph-2*MARGIN, g=cfg.gap;
   const list = items.flatMap(it => Array(it.copies).fill(it));
@@ -697,14 +802,15 @@ function render(){
   const avail = box.parentElement.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
   box.style.setProperty('--mm', Math.min(avail, cfg.orient==='p'?720:980)/L.pw+'px');
   box.style.setProperty('--pw',L.pw); box.style.setProperty('--ph',L.ph);
-  box.style.setProperty('--p',cfg.squares?PAD-.5:PAD); box.style.setProperty('--line',cfg.line);
+  box.style.setProperty('--p',cfg.lines==='box'?PAD-.5:PAD); box.style.setProperty('--line',cfg.line);
   const seen=new Map(); const old=spots; spots=new Map(); if(sel && !items.includes(sel.it)) sel=null;
   box.replaceChildren(...(L.pages.length?L.pages:[[]]).map(tiles=>{
     const pg=document.createElement('div'); pg.className='page';
     for(const {it,x,y,w,h} of tiles){
-      const b=document.createElement('button'); b.className='tile'+(cfg.squares?' sq':''); b.type='button';
+      const b=document.createElement('button'); b.className='tile'+(cfg.lines==='box'?' sq':''); b.type='button';
       b.setAttribute('aria-label','Ajustar '+it.name);
-      b.style.cssText=`--x:${x};--y:${y};--w:${w};--h:${h};--z:${cfg.fit==='sq'?Math.min(1,it.k):1};background:${bgOf(it)}`;
+      b.style.cssText=`--x:${x};--y:${y};--w:${w};--h:${h};--z:${cfg.fit==='sq'?Math.min(1,it.k):1};background:${cfg.lines==='cut'?'none':bgOf(it)}`;
+      if(cfg.lines==='cut'){ const q=picIn({it,w,h}); b.innerHTML=`<svg viewBox="0 0 ${w} ${h}"><path transform="translate(${q.x} ${q.y})" d="${outline(it,q.w)}" fill="${bgOf(it)}" stroke="${cfg.line}" stroke-width=".4"/></svg>`; }
       const im=new Image(); im.src=it.url; im.alt=''; b.append(im);
       const c=seen.get(it)||0, key=it.id+'#'+c; seen.set(it,c+1);
       b.onclick=e=>{ e.stopPropagation(); if(!b.dragged) select(it,key); b.dragged=false; };
@@ -729,7 +835,8 @@ function render(){
   $('sizeOut').textContent=(cfg.fit==='max'?'até ':'')+(L.s/10).toFixed(1).replace('.',',')+' cm';
   if(has) $('size').value=L.s/10;
   $('gapOut').textContent=cfg.gap+' mm';
-  $('lineBox').hidden=!cfg.squares;
+  $('lineBox').hidden=cfg.lines==='none'; $('offBox').hidden=cfg.lines!=='cut'; $('offOut').textContent=String(cfg.offset).replace('.',',')+' mm';
+  for(const b of $('lines').children) b.setAttribute('aria-pressed',b.dataset.l===cfg.lines);
   if(!busy) say(has ? `${L.pages.length} ${L.pages.length>1?'folhas':'folha'}. Toque numa imagem para mudar.` : '');
 }
 /* Anima as imagens do lugar antigo para o novo */
@@ -809,7 +916,7 @@ function grip(b,it,w,h){
 }
 $('bigger').onclick=()=>resize(1.18); $('smaller').onclick=()=>resize(1/1.18);
 $('bAuto').onclick=()=>{ sel.it.k=1; render(); };
-$('bCrop').onclick=()=>openEditor(sel.it,'crop');
+$('bCrop').onclick=()=>openEditor(sel.it,'crop'); $('bPiece').onclick=()=>openEditor(sel.it,'piece');
 $('bDel').onclick=()=>drop([sel.it],'Imagem tirada.');
 $('bEnd').onclick=()=>select(null);
 document.querySelector('.mat').addEventListener('click',()=>{ if(sel) select(null); });
@@ -871,7 +978,8 @@ async function repaint(){
   for(const i of items) await build(i);
   busy--; render();
 }
-$('squares').onchange=e=>{ cfg.squares=e.target.checked; render(); };
+$('lines').onclick=e=>{ const l=e.target.dataset.l; if(l){ cfg.lines=l; render(); } };
+$('off').oninput=e=>{ cfg.offset=+e.target.value; render(); };
 $('auto').onchange=e=>{ cfg.auto=e.target.checked; cfg.size = cfg.auto ? 290 : (lastLayout.pages.flat().map(t=>t.h-2*PAD).sort((a,b)=>a-b)[items.length>>1]||50); render(); };
 $('size').oninput=e=>{ cfg.size=e.target.value*10; render(); };
 $('gap').oninput=e=>{ cfg.gap=+e.target.value; render(); };
@@ -888,11 +996,11 @@ const drawBg=swatches($('eBg'), [['auto','Automático']], ()=>cur?(cur.bg??cfg.b
 const drawTint=swatches($('eTint'), [['pb','Preto e branco'],['orig','Colorido']], ()=>cur?tintOf(cur):'pb', v=>{ if(cur){ cur.tint=v; redo(); } });
 async function openEditor(it,mode){
   if(busy) return;
-  busy++; cur=it; work=await decode(it.blob); busy--; drawBg(); drawTint(); $('dlg').showModal(); $('dlg').scrollTop=0; await setTool(mode);
+  busy++; cur=it; made=[]; drawMarks(); work=await decode(it.blob,mode==='piece'?2600:MAX); busy--; drawBg(); drawTint(); $('dlg').showModal(); $('dlg').scrollTop=0; await setTool(mode);
 }
 function setTool(t){
   tool=t; for(const b of $('tools').children) b.setAttribute('aria-pressed',b.dataset.t===t);
-  $('brushBox').hidden=t!=='brush'; $('ring').hidden=true; $('cv').style.touchAction=t==='brush'?'none':'manipulation'; return redo();
+  $('brushBox').hidden=t!=='brush'; $('ring').hidden=true; $('cv').style.touchAction=t==='brush'||t==='piece'?'none':'manipulation'; $('marks').style.display=t==='piece'?'':'none'; return redo();
 }
 $('tools').onclick=e=>{ if(e.target.dataset.t) setTool(e.target.dataset.t); };
 let running=false, again=false;
@@ -916,9 +1024,10 @@ function showEd(){
   $('eInv').checked=invOf(cur); $('eInvBox').hidden=tintOf(cur)!=='pb';
   $('eRemove').checked=cur.remove; $('eHoles').checked=cur.holes; $('eHoles').disabled=!cur.remove;
   $('eTol').value=cur.tol; $('eTolOut').textContent=cur.tol;
-  $('copies').textContent=cur.copies; $('undo').disabled=$('reset').disabled=!cur.ops.length;
+  $('copies').textContent=cur.copies; $('undo').disabled=$('reset').disabled=!cur.ops.length; $('reset').hidden=tool==='piece'; if(tool==='piece') $('undo').disabled=!made.length;
   $('edHint').textContent = cur.gone ? 'Apagou a imagem inteira, então voltei para a original. Desfaça ou diminua a força.'
     : tool==='crop' ? 'Arraste os cantos. Fica só o que está dentro da moldura.'
+    : tool==='piece' ? (made.length ? `${made.length} ${made.length>1?'pedaços':'pedaço'} na folha. Pode pegar mais, ou toque em Pronto.` : 'Circule um pedaço com o dedo, ou toque nele. Ele vai sozinho para a folha.')
     : tool==='brush' ? 'Passe o dedo ou o mouse em cima do que quer tirar.'
     : cur.hard ? 'O fundo desta foto tem muitas cores. Toque no que sobrou, ou mude a força.'
     : 'Sobrou um pedaço do fundo? Toque nele para apagar.';
@@ -945,7 +1054,45 @@ $('crop').onpointerdown=e=>{               // moldura: cantos mudam o tamanho, o
     q=[x,y,x2-x,y2-y]; showCrop(q); };
   el.onpointerup=el.onpointercancel=()=>{ el.onpointermove=el.onpointerup=el.onpointercancel=null; if(q!==b0){ cur.ops.push({t:'crop',box:q}); redo(); } };
 };
-$('undo').onclick=()=>{ cur.ops.pop(); redo(); };
+/* Pedaços: circular (laço) ou tocar cria uma imagem nova com aquela parte */
+function drawMarks(live){ $('marks').innerHTML=[...made.map(m=>m.mark),...(live?[live]:[])].map(p=>`<polygon points="${p.map(q=>q.join()).join(' ')}"/>`).join(''); }
+$('cv').addEventListener('pointerdown',e=>{
+  if(tool!=='piece'||running) return; e.preventDefault(); const c=$('cv'), pts=[at(e)]; c.setPointerCapture(e.pointerId);
+  c.onpointermove=v=>{ const p=at(v).map(a=>Math.max(0,Math.min(1,a))), l=pts[pts.length-1]; if(Math.hypot(p[0]-l[0],p[1]-l[1])>.004){ pts.push(p); drawMarks(pts); } };
+  c.onpointerup=c.onpointercancel=()=>{ c.onpointermove=ring; c.onpointerup=c.onpointercancel=null; takePiece(pts); };
+});
+async function takePiece(pts){
+  const im=cutRes&&cutRes.data; if(!im||running) return; running=true;
+  const w=im.width, h=im.height, d=im.data, xs=pts.map(p=>p[0]), ys=pts.map(p=>p[1]);
+  const c=document.createElement('canvas'); c.width=w; c.height=h; const x=c.getContext('2d'); let mark=pts;
+  x.fillStyle='#000';
+  if(Math.max(...xs)-Math.min(...xs)>.03||Math.max(...ys)-Math.min(...ys)>.03){
+    x.beginPath(); pts.forEach(([a,b],i)=>x[i?'lineTo':'moveTo'](a*w,b*h)); x.closePath(); x.fill('nonzero');
+  } else {
+    // toque: junta tudo o que está encostado ou bem perto (assim um nome vem inteiro)
+    const G=Math.max(2,Math.round(Math.max(w,h)*.008)), gw=Math.ceil(w/G), gh=Math.ceil(h/G), on=new Uint8Array(gw*gh);
+    for(let y=0;y<h;y++) for(let u=0;u<w;u++) if(d[(y*w+u)*4+3]>60) on[((y/G)|0)*gw+((u/G)|0)]=1;
+    const cx=Math.min(gw-1,(pts[0][0]*w/G)|0), cy=Math.min(gh-1,(pts[0][1]*h/G)|0); let start=-1, bd=(Math.max(gw,gh)*.06)**2;
+    for(let y=0;y<gh;y++) for(let u=0;u<gw;u++) if(on[y*gw+u]){ const q=(u-cx)**2+(y-cy)**2; if(q<bd){ bd=q; start=y*gw+u; } }
+    if(start>=0){
+      const st=[start]; on[start]=2; let l=gw,t=gh,r=0,b=0;
+      while(st.length){ const p=st.pop(), u=p%gw, y=(p/gw)|0; x.fillRect(u*G,y*G,G,G); l=Math.min(l,u); r=Math.max(r,u); t=Math.min(t,y); b=Math.max(b,y);
+        for(let j=-1;j<2;j++) for(let i=-1;i<2;i++){ const a=u+i, e=y+j; if(a>=0&&e>=0&&a<gw&&e<gh&&on[e*gw+a]===1){ on[e*gw+a]=2; st.push(e*gw+a); } } }
+      const L=l*G/w, R=Math.min(1,(r+1)*G/w), A=t*G/h, B=Math.min(1,(b+1)*G/h); mark=[[L,A],[R,A],[R,B],[L,B]];
+    }
+  }
+  const a=x.getImageData(0,0,w,h), m=a.data; let l=w,t=h,r=-1,b=-1;
+  for(let y=0,i=0;y<h;y++) for(let u=0;u<w;u++,i+=4){
+    const v=m[i+3]*d[i+3]/255; m[i]=d[i]; m[i+1]=d[i+1]; m[i+2]=d[i+2]; m[i+3]=v;
+    if(v>60){ if(u<l)l=u; if(u>r)r=u; if(y<t)t=y; if(y>b)b=y; }
+  }
+  if(r-l<4||b-t<4){ running=false; drawMarks(); showEd(); $('edHint').textContent='Não achei nada aí. Tente circular o pedaço.'; return; }
+  const o=document.createElement('canvas'); o.width=r-l+5; o.height=b-t+5; o.getContext('2d').putImageData(a,2-l,2-t);
+  const it={id:nextId++, name:'pedaço de '+cur.name, blob:await new Promise(q=>o.toBlob(q,'image/png')), remove:false, holes:false, tol:36, ops:[], bg:cur.bg, tint:cur.tint, inv:null, copies:1, k:1, mark};
+  try{ await build(it); items.push(it); made.push(it); }catch(e){}
+  running=false; drawMarks(); showEd();
+}
+$('undo').onclick=()=>{ if(tool==='piece'){ const it=made.pop(); items=items.filter(i=>i!==it); drawMarks(); showEd(); return; } cur.ops.pop(); redo(); };
 $('reset').onclick=()=>{ cur.ops=[]; redo(); };
 addEventListener('resize',()=>{ if($('dlg').open) fitCv(); });
 $('eRemove').onchange=e=>{ cur.remove=e.target.checked; redo(); };
@@ -957,7 +1104,10 @@ $('more').onclick=()=>{ cur.copies=Math.min(200,cur.copies+1); showEd(); };
 $('eDel').onclick=()=>{ drop([cur],'Imagem tirada.'); $('dlg').close(); };
 $('eOk').onclick=()=>$('dlg').close();
 $('dlg').onclick=e=>{ if(e.target===$('dlg')) $('dlg').close(); };
-$('dlg').onclose=()=>{ work=null; qPix=null; render(); };
+$('dlg').onclose=()=>{
+  work=qPix=cutRes=null; const n=made.length, big=cur; made=[]; cur=null;
+  if(n && items.includes(big)) drop([big],`${n} ${n>1?'pedaços':'pedaço'} na folha. A imagem grande saiu.`); else render();
+};
 function save(url,name){ const a=document.createElement('a'); a.href=url; a.download=name; document.body.append(a); a.click(); a.remove(); }
 $('ePng').onclick=()=>save(cur.url, cur.name.replace(/\.\w+$/,'')+'-sem-fundo.png');
 
@@ -969,9 +1119,12 @@ async function pageBlob(L, tiles, type){
   x.fillStyle='#fff'; x.fillRect(0,0,c.width,c.height);
   for(const t of tiles){
     const X=t.x*k, Y=t.y*k, W=t.w*k, H=t.h*k;
-    x.fillStyle=bgOf(t.it); x.fillRect(X,Y,W,H);
+    x.fillStyle=bgOf(t.it);
+    if(cfg.lines==='cut'){
+      const q=picIn(t), P=new Path2D(outline(t.it,q.w)); x.save(); x.translate(X+q.x*k,Y+q.y*k); x.scale(k,k); x.fill(P); x.strokeStyle=cfg.line; x.lineWidth=.4; x.stroke(P); x.restore();
+    } else x.fillRect(X,Y,W,H);
     const im=new Image(); im.src=t.it.url; await im.decode();
-    const b=cfg.squares?.5*k:0, z=cfg.fit==='sq'?Math.min(1,t.it.k):1, r=Math.min((W-2*PAD*k)*z/t.it.w,(H-2*PAD*k)*z/t.it.h), w=t.it.w*r, h=t.it.h*r;
+    const b=cfg.lines==='box'?.5*k:0, z=cfg.fit==='sq'?Math.min(1,t.it.k):1, r=Math.min((W-2*PAD*k)*z/t.it.w,(H-2*PAD*k)*z/t.it.h), w=t.it.w*r, h=t.it.h*r;
     x.drawImage(im,X+(W-w)/2,Y+(H-h)/2,w,h);
     if(b){ x.strokeStyle=cfg.line; x.lineWidth=b; x.strokeRect(X+b/2,Y+b/2,W-b,H-b); }
   }
@@ -1003,13 +1156,27 @@ async function making(txt,job){
   try{ await job(); note='Pronto! Está salvo.'; }catch(e){ note='Não deu para salvar. Tente com menos imagens ou use Imprimir.'; }
   busy--; render(); note='';
 }
-$('save').onclick=()=>{ select(null); $('saveDlg').showModal(); };
+$('save').onclick=()=>{ select(null); $('svg').hidden=cfg.lines!=='cut'; $('saveDlg').showModal(); };
 $('saveNo').onclick=()=>$('saveDlg').close();
 $('saveDlg').onclick=e=>{ if(e.target===$('saveDlg')) $('saveDlg').close(); };
 $('pdf').onclick=()=>making('Fazendo o PDF…',async()=>give(await makePdf(),'folha-de-logos.pdf'));
 $('png').onclick=()=>making('Fazendo a imagem…',async()=>{
   const L=layout();
   for(let i=0;i<L.pages.length;i++) give((await pageBlob(L,L.pages[i],'image/png')).blob,`folha-de-logos${L.pages.length>1?'-'+(i+1):''}.png`);
+});
+
+/* SVG em mm: imagem numa camada, linha de corte vermelha em outra */
+$('svg').onclick=()=>making('Fazendo o arquivo de corte…',async()=>{
+  const L=layout(), text=async u=>{ const b=await (await fetch(u)).blob(); return new Promise(ok=>{ const f=new FileReader(); f.onload=()=>ok(f.result); f.readAsDataURL(b); }); };
+  for(let i=0;i<L.pages.length;i++){
+    let pics='', cuts='';
+    for(const t of L.pages[i]){
+      const q=picIn(t), X=(t.x+q.x).toFixed(2), Y=(t.y+q.y).toFixed(2);
+      pics+=`<image x="${X}" y="${Y}" width="${q.w.toFixed(2)}" height="${q.h.toFixed(2)}" href="${await text(t.it.url)}"/>\n`;
+      cuts+=`<path transform="translate(${X} ${Y})" d="${outline(t.it,q.w)}"/>\n`;
+    }
+    give(new Blob([`<svg xmlns="http://www.w3.org/2000/svg" width="${L.pw}mm" height="${L.ph}mm" viewBox="0 0 ${L.pw} ${L.ph}">\n<g id="imagens">\n${pics}</g>\n<g id="corte" fill="none" stroke="#ff0000" stroke-width="0.1">\n${cuts}</g>\n</svg>`],{type:'image/svg+xml'}),`folha-de-logos-corte${L.pages.length>1?'-'+(i+1):''}.svg`);
+  }
 });
 
 /* ---------- 11. Guarda a folha neste aparelho (IndexedDB) ----------
@@ -1026,7 +1193,7 @@ function writeAll(){
   }).then(()=>{ kept=now; }).catch(()=>{});
 }
 function syncUi(){
-  $('squares').checked=cfg.squares; $('auto').checked=cfg.auto; $('inv').checked=cfg.inv; $('gap').value=cfg.gap;
+  $('off').value=cfg.offset; $('auto').checked=cfg.auto; $('inv').checked=cfg.inv; $('gap').value=cfg.gap;
   for(const b of $('orient').children) b.setAttribute('aria-pressed',b.dataset.o===cfg.orient);
   for(const b of $('fit').children) b.setAttribute('aria-pressed',b.dataset.f===cfg.fit);
   drawLine(); drawAll(); drawPaint();
@@ -1036,6 +1203,7 @@ async function wake(){
     const db=await new Promise((ok,no)=>{ const q=indexedDB.open('folha-de-logos',1); q.onupgradeneeded=()=>q.result.createObjectStore('f'); q.onsuccess=()=>ok(q.result); q.onerror=()=>no(q.error); });
     store=db; const meta=await tx('readonly',f=>f.get('meta')); store=null;
     if(meta && !items.length){
+      if('squares' in meta.cfg){ meta.cfg.lines=meta.cfg.squares?'box':'none'; delete meta.cfg.squares; }
       Object.assign(cfg,meta.cfg); syncUi();
       if(meta.items.length){
         busy++; render(); const back=[];
@@ -1055,7 +1223,7 @@ let ask=null;
 const isApp=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 if(location.protocol.startsWith('http')){
   $('install').hidden=isApp();
-  if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
+  if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{});
 }
 addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); ask=e; });
 addEventListener('appinstalled',()=>{ ask=null; $('install').hidden=true; });
