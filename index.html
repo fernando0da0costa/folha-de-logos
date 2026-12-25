@@ -243,6 +243,7 @@ dialog.full{width:100vw;height:100dvh;max-width:none;max-height:none;border-radi
     <button class="btn" id="install" hidden>Instalar aplicativo</button>
     <div class="group"><span class="lab">Linha para cortar</span>
       <div class="seg three3" id="lines"><button data-l="box">Quadrado</button><button data-l="cut">Contorno</button><button data-l="none">Sem linha</button></div></div>
+    <label class="switch">Melhorar a nitidez sozinho <input type="checkbox" id="hd" checked></label>
     <label class="switch">Falar o nome dos botões <input type="checkbox" id="voice"></label>
       <div class="group">
         <span class="lab">Encaixe</span>
@@ -355,11 +356,11 @@ const COLORS = [['#ffffff','Branco'],['#000000','Preto'],['#e53935','Vermelho'],
   ['#43a047','Verde'],['#1e88e5','Azul'],['#8e24aa','Roxo'],['#ec407a','Rosa']];
 const MAX = 2000;      // lado maior da imagem processada, em pixels
 const MIN = 1400;      // imagem menor que isto é ampliada
-const VERSION = '12 (25/12/2026)';
+const VERSION = '13 (25/12/2026)';
 const MARGIN = 5;      // margem da folha, em mm
 const HP = 15;         // muitas HP jato de tinta não imprimem os últimos 12,7 a 14,5 mm da folha
 let PAD = 1.5;       // respiro entre a linha e a imagem, em mm
-const cfg = {orient:'p', auto:true, size:290, gap:2, fit:'max', lines:'box', offset:2, line:'#000000', bg:'auto', tint:'pb', inv:true, hp:true, voice:false};
+const cfg = {orient:'p', auto:true, size:290, gap:2, fit:'max', lines:'box', offset:2, line:'#000000', bg:'auto', tint:'pb', inv:true, hp:true, hd:true, voice:false};
 let items = [], nextId = 1, cur = null, work = null, busy = 0, sel = null, tool = 'crop', cutRes = null, made = [], lastRes = null, hist = [], ahead = [];
 
 /* ---------- 1. Leitura da imagem ---------- */
@@ -619,8 +620,8 @@ function cut(src, o, keepRaw){
       if(len<n*1.5e-5 || (len<n*1.5e-4 && tone/len<110)) for(const q of isle) d[q*4+3]=0;
     }
   } else if(already && k>1.5){
-    const fine=v=>Math.max(0,Math.min(1,(v-.36)*1.9+.5));      // traço fino de crédito: firma sem engolir
-    for(let i=3;i<n*4;i+=4) if(d[i]&&d[i]<255) d[i]=d[i]<20?0:(o.key?fine:crisp)(d[i]/255)*255;
+    const firm=v=>Math.max(0,Math.min(1,(v-.5)*Math.max(1.6,k*1.1)+.5)), fine=v=>Math.max(0,Math.min(1,(v-.36)*1.9+.5));      // traço fino de crédito: firma sem engolir
+    for(let i=3;i<n*4;i+=4) if(d[i]&&d[i]<255) d[i]=d[i]<20?0:(o.sharp?firm:o.key?fine:crisp)(d[i]/255)*255;
   }
   if(o.soft) for(let p=0;p<n;p++) d[p*4+3]=d[p*4+3]*o.soft[p]/255;
   // beirada quase da cor do fundo = degradê ou foto: por cor não funciona
@@ -663,7 +664,7 @@ function paint(res, tint, inv, key, photo){
     }
     while(lo<200 && (acc+=count[lo])<n*.01) lo++;
     if(lo>=200) lo=0;
-    for(let i=0;i<d.length;i+=4) { const v=Math.max(0,(d[i]-lo)/(255-lo)); d[i]=d[i+1]=d[i+2]=255*(photo?v:Math.pow(v,1.6)); }
+    for(let i=0;i<d.length;i+=4) { const v=Math.max(0,(d[i]-lo)/(255-lo)); d[i]=d[i+1]=d[i+2]=255*(photo?v:Math.pow(v,key?2.4:1.6)); }
     x.putImageData(im,0,0);
   } else if(tint==='orig' && inv){          // colorido em papel branco: branco e cinza viram preto, cor continua cor
     const im=x.getImageData(0,0,c.width,c.height), d=im.data;
@@ -687,7 +688,7 @@ function bgOf(it){
 
 /* ---------- 5b. Foto e degradê: um modelo pequeno acha o objeto, sem mandar nada para a internet ---------- */
 let brain=null, asks=new Map(), askId=0;
-function net(img){
+function net(img,job){
   return new Promise((ok,no)=>{
     if(!location.protocol.startsWith('http')||!window.Worker) return no(new Error('sem modelo'));
     if(!brain){
@@ -695,7 +696,7 @@ function net(img){
       brain.onmessage=e=>{ const q=asks.get(e.data.id); asks.delete(e.data.id); if(q) e.data.erro?q.no(new Error(e.data.erro)):q.ok(e.data.out); };
       brain.onerror=()=>{ asks.forEach(q=>q.no(new Error('modelo parou'))); asks.clear(); brain=null; };
     }
-    const id=++askId; asks.set(id,{ok,no}); brain.postMessage({id,px:img.data}); setTimeout(()=>{ if(asks.delete(id)) no(new Error('demorou')); },240000);
+    const id=++askId; asks.set(id,{ok,no}); brain.postMessage({id,job,px:img.data,w:img.width,h:img.height}); setTimeout(()=>{ if(asks.delete(id)) no(new Error('demorou')); },240000);
   });
 }
 async function think(src){                  // devolve {w,h,a}: chance (0..255) de cada ponto ser do objeto
@@ -718,6 +719,66 @@ async function think(src){                  // devolve {w,h,a}: chance (0..255) 
   if(h-b>h*.22) await look(0,b+2,w,h-b-2,true); if(t>h*.22) await look(0,0,w,t-1,true);
   if(w-r>w*.3) await look(r+2,0,w-r-2,h,true); if(l>w*.3) await look(0,0,l-1,h,true);
   return {w,h,a};
+}
+/* ---------- 5c. Nitidez: imagem pequena ou borrada é redesenhada 4 vezes maior, só onde tem desenho ---------- */
+function canvasOf(w,h){ const c=document.createElement('canvas'); c.width=Math.max(1,Math.round(w)); c.height=Math.max(1,Math.round(h)); return c; }
+function half(c){ const o=canvasOf(c.width/2,c.height/2), x=o.getContext('2d',{willReadFrequently:true}); x.imageSmoothingQuality='high'; x.drawImage(c,0,0,o.width,o.height); return o; }
+function stretched(c){                      // já veio esticada? reduzir e voltar quase não muda nada
+  const w=c.width&~1,h=c.height&~1, d=c.getContext('2d',{willReadFrequently:true}).getImageData(0,0,w,h).data, g=new Float32Array(w*h), W=w/2,H=h/2, m=new Float32Array(W*H);
+  for(let i=0;i<g.length;i++) g[i]=.299*d[i*4]+.587*d[i*4+1]+.114*d[i*4+2];
+  for(let y=0;y<H;y++) for(let x=0;x<W;x++) m[y*W+x]=(g[2*y*w+2*x]+g[2*y*w+2*x+1]+g[(2*y+1)*w+2*x]+g[(2*y+1)*w+2*x+1])/4;
+  let diff=0,edge=0;
+  for(let y=0;y<h-1;y++) for(let x=0;x<w-1;x++){
+    const fx=Math.max(0,Math.min(W-1.001,(x+.5)/2-.5)), fy=Math.max(0,Math.min(H-1.001,(y+.5)/2-.5)), X=fx|0,Y=fy|0,e=fx-X,f=fy-Y,k=Y*W+X,p=y*w+x;
+    diff+=Math.abs(g[p]-((m[k]*(1-e)+m[k+1]*e)*(1-f)+(m[k+W]*(1-e)+m[k+W+1]*e)*f)); edge+=Math.abs(g[p]-g[p+1])+Math.abs(g[p]-g[p+w]);
+  }
+  return edge>0 && diff/edge<.28;
+}
+async function sharpen(c){                  // devolve um canvas maior e nítido, ou null se não precisa
+  while(Math.max(c.width,c.height)>240 && stretched(c)) c=half(c);
+  const w=c.width,h=c.height,T=96,P=8; if(Math.max(w,h)>1050) return null;
+  const x=c.getContext('2d',{willReadFrequently:true}), jobs=[]; let area=0;
+  for(let ty=0;ty<h;ty+=T) for(let tx=0;tx<w;tx+=T){
+    const l=Math.max(0,tx-P),t=Math.max(0,ty-P),r=Math.min(w,tx+T+P),b=Math.min(h,ty+T+P), d=x.getImageData(l,t,r-l,b-t); let lo=255,hi=0;
+    for(let i=0;i<d.data.length;i+=4){ const v=d.data[i]+d.data[i+1]*2+d.data[i+2]>>2; if(v<lo)lo=v; if(v>hi)hi=v; }
+    if(hi-lo>30){ jobs.push({tx,ty,l,t,d}); area+=d.width*d.height; }
+  }
+  if(!jobs.length || area>450000) return null;
+  const o=canvasOf(w*4,h*4), y=o.getContext('2d'); y.imageSmoothingQuality='high'; y.drawImage(c,0,0,o.width,o.height);
+  for(const j of jobs){
+    const px=await net(j.d,'nitidez'), W=j.d.width*4, H=j.d.height*4, k=canvasOf(W,H); k.getContext('2d').putImageData(new ImageData(px,W,H),0,0);
+    const sx=(j.tx-j.l)*4, sy=(j.ty-j.t)*4, sw=Math.min(T,w-j.tx)*4, sh=Math.min(T,h-j.ty)*4; y.drawImage(k,sx,sy,sw,sh,j.tx*4,j.ty*4,sw,sh);
+  }
+  return o;
+}
+async function rawCanvas(blob){ const u=URL.createObjectURL(blob); try{ const im=new Image(); im.src=u; await im.decode(); const c=canvasOf(im.naturalWidth,im.naturalHeight), x=c.getContext('2d',{willReadFrequently:true}); x.drawImage(im,0,0); return c; } finally{ URL.revokeObjectURL(u); } }
+const pngOf=c=>new Promise(q=>c.toBlob(q,'image/png'));
+/* Refaz um item com mais nitidez. Pedaço: volta na imagem original, melhora só aquela área e recorta de novo */
+async function better(it){
+  if(!it.orig){
+    const c=await rawCanvas(it.blob), d=c.getContext('2d').getImageData(0,0,c.width,c.height).data; for(let i=3;i<d.length;i+=40) if(d[i]<250) return null;      // já é transparente
+    const o=await sharpen(c); if(!o) return null; const q=Math.min(1,2000/Math.max(o.width,o.height)), z=canvasOf(o.width*q,o.height*q), x=z.getContext('2d'); x.imageSmoothingQuality='high'; x.drawImage(o,0,0,z.width,z.height); return {hd:await pngOf(z)};
+  }
+  const src=await rawCanvas(it.orig.blob), [bx,by,bw,bh]=it.box, W=src.width, H=src.height, m=Math.round(Math.max(W,H)*.012)+4;
+  const l=Math.max(0,Math.floor(bx*W-m)), t=Math.max(0,Math.floor(by*H-m)), r=Math.min(W,Math.ceil((bx+bw)*W+m)), b=Math.min(H,Math.ceil((by+bh)*H+m)), c=canvasOf(r-l,b-t), x=c.getContext('2d',{willReadFrequently:true});
+  x.drawImage(src,-l,-t);
+  // máscara do pedaço, com folga, para não trazer o vizinho
+  const mask=canvasOf(c.width,c.height), mx=mask.getContext('2d',{willReadFrequently:true}), piece=await rawCanvas(it.blob), pad=Math.max(2,Math.max(W,H)*.004), X=bx*W-l, Y=by*H-t;
+  for(let a=0;a<12;a++) mx.drawImage(piece,X+Math.cos(a*Math.PI/6)*pad,Y+Math.sin(a*Math.PI/6)*pad,bw*W,bh*H);
+  const md=mx.getImageData(0,0,mask.width,mask.height); for(let i=3;i<md.data.length;i+=4) md.data[i]=md.data[i]>25?255:0; mx.putImageData(md,0,0);
+  if(!it.key){                              // fundo liso: pinta em volta com a cor do fundo
+    const f=x.getImageData(0,0,c.width,c.height), all=src.getContext('2d').getImageData(0,0,W,H), bg=findBg(all.data,W,H).lo;
+    for(let i=0;i<f.data.length;i+=4) if(!md.data[i+3]) for(let k=0;k<3;k++) f.data[i+k]=bg[k]; x.putImageData(f,0,0);
+  }
+  const o=await sharpen(c); if(!o) return null;
+  const big=Math.min(6,Math.max(1,MIN/Math.max(o.width,o.height))), z=canvasOf(o.width*big,o.height*big), zx=z.getContext('2d',{willReadFrequently:true}); zx.imageSmoothingQuality='high'; zx.drawImage(o,0,0,z.width,z.height);
+  const im=zx.getImageData(0,0,z.width,z.height); im.k=big; const n=z.width*z.height; let d;
+  if(it.key){ d=new Uint8ClampedArray(im.data); glow(im.data,d,z.width,z.height,36); for(let i=3;i<n*4;i+=4) if(d[i]) d[i]=Math.max(0,Math.min(1,(d[i]/255-.42)*2.6+.5))*255; }
+  else { const q=cut(im,{remove:true,holes:true,tol:36,ops:[]}); if(q.empty) return null; d=q.data.data; }
+  zx.putImageData(new ImageData(d,z.width,z.height),0,0); zx.globalCompositeOperation='destination-in'; zx.imageSmoothingEnabled=true; zx.drawImage(mask,0,0,z.width,z.height);
+  const f=zx.getImageData(0,0,z.width,z.height).data; let L=z.width,A=z.height,R=-1,B=-1,ink=0;
+  for(let v=0,i=3;v<z.height;v++) for(let u=0;u<z.width;u++,i+=4) if(f[i]>60){ ink++; if(u<L)L=u; if(u>R)R=u; if(v<A)A=v; if(v>B)B=v; }
+  if(R<0) return null; const e=canvasOf(R-L+5,B-A+5); e.getContext('2d').drawImage(z,2-L,2-A); return {blob:await pngOf(e)};
 }
 /* Encosta a máscara do modelo na beirada real do desenho (filtro guiado) */
 function snug(src,m,tol){
@@ -760,17 +821,31 @@ async function dream(){
   for(;;){
     const it=items.find(i=>i.later&&!failed.has(i.id)); if(!it) break;
     dreaming=it.id; badge();
-    try{ if(!minds.has(it.id)) minds.set(it.id, await think(await decode(it.blob))); }catch(e){ failed.add(it.id); console.warn('IA:',e.message); continue; }
+    try{ if(!minds.has(it.id)) minds.set(it.id, await think(await decode(srcOf(it)))); }catch(e){ failed.add(it.id); console.warn('IA:',e.message); continue; }
     while(busy||qRun||$('dlg').open||$('board').open) await new Promise(q=>setTimeout(q,300));       // não troca a imagem no meio de um ajuste
     const now=items.find(i=>i.id===it.id); if(!now||!now.later) continue;
-    try{ await build(now); }catch(e){} now.later=false; dreaming=null; render(); dreaming=it.id;
+    try{ await build(now); }catch(e){} now.later=false; render2();
+  }
+  dreaming=null; badge();
+  for(;;){                                  // agora a nitidez, uma imagem de cada vez
+    const it=cfg.hd&&items.find(needs); if(!it) break;
+    dreaming=it.id; badge(); let got=null;
+    try{ got=await better(it); }catch(e){ failed.add(it.id); console.warn('Nitidez:',e.message); continue; }
+    while(busy||qRun||sel||$('dlg').open||$('board').open) await new Promise(q=>setTimeout(q,300));
+    const now=items.find(i=>i.id===it.id); if(!now||!needs(now)) continue;
+    now.hdDone=true; if(!got) continue;
+    if(got.hd){ now.hd=got.hd; now.hdNew=true; now.wasLight=now.light; } else { now.blob=got.blob; now.fresh=true; now.sharp=true; }
+    try{ await build(now); }catch(e){} render2();
   }
   dreaming=null; badge();
 }
-function badge(){ for(const q of spots.values()) q.b.classList.toggle('dream',!!dreaming&&!!q.it.later&&!failed.has(q.it.id)); }
+const needs=i=>!i.hdDone&&!i.raw&&!i.later&&!i.ops.length&&!failed.has(i.id)&&(i.orig?!!(i.box&&i.orig.blob):(i.remove&&(i.how==='cor'||i.key)));
+function render2(){ const d=dreaming; dreaming=-1; render(); dreaming=d; }
+function badge(){ for(const q of spots.values()) q.b.classList.toggle('dream',!!dreaming&&(q.it.id===dreaming||!!q.it.later)&&!failed.has(q.it.id)); }
+const srcOf=it=>it.hd&&!it.raw?it.hd:it.blob;
 /* Processa um item e guarda o PNG recortado */
 async function build(it, src, keepRaw){
-  src = src || await decode(it.blob);
+  src = src || await decode(srcOf(it));
   let res; it.ai = it.ai || minds.get(it.id) || null;
   if(!it.remove || it.how!=='ia') res = cut(src, it, keepRaw);
   if(it.remove && (it.how==='ia' || (!it.how && res.messy && it.ai))){
@@ -787,7 +862,7 @@ async function build(it, src, keepRaw){
   it.gone = !!res.empty;
   if(res.empty) res = cut(src, {...it, remove:false, ops:[]});   // sumiu tudo: volta a original
   if(res.empty) throw new Error('vazia');
-  it.key = !!res.key || (!!it.key && !it.remove); it.light = res.light; it.hard = res.hard && !it.ops.length; it.already = res.already;
+  it.key = !!res.key || (!!it.key && !it.remove); it.light = res.light || (!!it.hd && !it.raw && !!it.wasLight); it.hard = res.hard && !it.ops.length; it.already = res.already;
   const full = paint(res, tintOf(it), invOf(it), it.key, it.how==='ia'), [l,t,w,h] = res.box;
   const c = document.createElement('canvas'); c.width=w; c.height=h;
   c.getContext('2d').drawImage(full,l,t,w,h,0,0,w,h);
@@ -1068,7 +1143,7 @@ function unmark(){ if(hist.length && hist[hist.length-1].sign===sign()){ hist.po
 function travel(from,to){
   if(bgOpen) endBg(); if(corOpen) endCor(); const h=from.pop(); if(!h) return render(); to.push(photo());
   const now=new Map(items.map(i=>[i.id,i])), k=sel&&sel.key;
-  items=h.items; items.forEach(i=>{ i.outNew=true; if(!now.has(i.id)||now.get(i.id).blob!==i.blob) i.fresh=true; });
+  items=h.items; items.forEach(i=>{ i.outNew=true; i.hdNew=true; if(!now.has(i.id)||now.get(i.id).blob!==i.blob) i.fresh=true; });
   Object.assign(cfg,h.cfg); memo=h.memo; const it=k&&items.find(i=>i.id===+k.split('#')[0]); sel=it?{it,key:k}:null; syncUi(); render();
 }
 $('undoAll').onclick=()=>travel(hist,ahead); $('redoAll').onclick=()=>travel(ahead,hist);
@@ -1092,7 +1167,7 @@ let qRun=false, qAgain=false, qPix=null;
 async function quick(){                     // refaz só a imagem escolhida
   if(!sel) return; if(qRun){ qAgain=true; return; }
   qRun=true; const it=sel.it; document.body.classList.toggle('think',it.remove&&it.how==='ia'&&!it.ai);
-  do{ qAgain=false; if(!qPix||qPix.it!==it) qPix={it,src:await decode(it.blob)}; await build(it,qPix.src); }while(qAgain && sel && sel.it===it);
+  do{ qAgain=false; if(!qPix||qPix.it!==it) qPix={it,src:await decode(srcOf(it))}; await build(it,qPix.src); }while(qAgain && sel && sel.it===it);
   qRun=false; document.body.classList.remove('think'); if(bgOpen) holdSize(it,bgRef); if(it.gone) note='Ia sumir a imagem inteira, então ela voltou. Tire menos.';
   render(); note=''; if(qAgain){ qAgain=false; quick(); }
 }
@@ -1244,6 +1319,7 @@ for(const k of ['pointerup','pointerleave','pointercancel']) $('gear').addEventL
 $('gear').onclick=e=>{ if(e.detail===0) openAdult(); }; $('gear').oncontextmenu=e=>e.preventDefault();
 $('adOk').onclick=()=>$('adult').close(); $('adult').onclick=e=>{ if(e.target===$('adult')) $('adult').close(); };
 /* Voz do navegador: fala o nome do botão tocado */
+$('hd').onchange=e=>{ cfg.hd=e.target.checked; render(); };
 $('voice').onchange=e=>{ cfg.voice=e.target.checked; keep(); tell('Voz ligada'); };
 function tell(t){ if(!cfg.voice||!window.speechSynthesis||!t) return; speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(t); u.lang='pt-BR'; const v=speechSynthesis.getVoices().find(q=>/^pt[-_]BR/i.test(q.lang)); if(v) u.voice=v; speechSynthesis.speak(u); }
 document.addEventListener('click',e=>{ const b=e.target.closest('button'); if(b&&!b.classList.contains('tile')&&!b.closest('#adult')) tell(b.querySelector('span')?.textContent||b.getAttribute('aria-label')); },true);
@@ -1254,7 +1330,7 @@ const drawTint=swatches($('eTint'), [['pb','Preto e branco'],['orig','Colorido']
 let edRef=null;
 async function openEditor(it,mode){
   if(busy) return;
-  mark(); edRef=scaleOf(it); busy++; cur=it; made=[]; $('eMore').hidden=true; drawMarks(); work=await decode(it.blob,mode==='piece'?2600:MAX); busy--; drawBg(); drawTint(); $('dlg').showModal(); await setTool(mode);
+  mark(); edRef=scaleOf(it); busy++; cur=it; made=[]; $('eMore').hidden=true; drawMarks(); work=await decode(srcOf(it),mode==='piece'?2600:MAX); busy--; drawBg(); drawTint(); $('dlg').showModal(); await setTool(mode);
 }
 function setTool(t){
   tool=t; for(const b of $('tools').children) b.setAttribute('aria-pressed',b.dataset.t===t);
@@ -1349,7 +1425,7 @@ async function savePiece(x,mark,im,from){
   }
   if(r-l<4||b-t<4) return null;
   const o=document.createElement('canvas'); o.width=r-l+5; o.height=b-t+5; o.getContext('2d').putImageData(a,2-l,2-t);
-  const it={id:nextId++, name:'pedaço de '+from.name, blob:await new Promise(q=>o.toBlob(q,'image/png')), remove:false, holes:false, tol:36, ops:[], bg:from.bg, tint:from.tint, inv:null, copies:1, k:1, mark, key:from.key, orig:from.orig||{id:from.id,name:from.name,blob:from.blob}};
+  const it={id:nextId++, name:'pedaço de '+from.name, blob:await new Promise(q=>o.toBlob(q,'image/png')), remove:false, holes:false, tol:36, ops:[], bg:from.bg, tint:from.tint, inv:null, copies:1, k:1, mark, key:from.key, box:from.orig&&!from.box?null:((f,q)=>[f[0]+q[0]*f[2],f[1]+q[1]*f[3],q[2]*f[2],q[3]*f[3]])(from.box||[0,0,1,1],[(l-2)/w,(t-2)/h,(r-l+5)/w,(b-t+5)/h]), orig:from.orig||{id:from.id,name:from.name,blob:from.blob}};
   try{ await build(it); return it; }catch(e){ return null; }
 }
 /* Separa todos de uma vez: junta o que está perto (um logo com a frase dele) e corta cada grupo */
@@ -1543,7 +1619,7 @@ $('board').onclose=async()=>{              // fechar guarda sempre; para desisti
   const it=target, changed=steps.length>0; steps=[]; target=null; if(!changed) return;
   busy++; render(); const blob=await new Promise(q=>dc.toBlob(q,'image/png'));
   const base={blob,remove:false,holes:false,tol:36,ops:[],tint:'orig',inv:false,url:null};
-  const neu=it?{...it,...base,raw:false,orig:it.orig||{id:nextId++,name:it.name,blob:it.blob},how:null,ai:null,key:false,fresh:true}:{...base,id:nextId++,name:'desenho',bg:null,copies:1,k:1};
+  const neu=it?{...it,...base,raw:false,orig:it.orig||{id:nextId++,name:it.name,blob:it.blob},how:null,ai:null,key:false,hd:null,box:null,hdDone:true,sharp:false,fresh:true}:{...base,id:nextId++,name:'desenho',hdDone:true,bg:null,copies:1,k:1};
   mark(); let good=true; try{ await build(neu); }catch(e){ good=false; hist.pop(); }
   busy--; if(good){ if(it){ items=items.map(i=>i===it?neu:i); sel=null; } else items.push(neu); }
   render();
@@ -1622,7 +1698,7 @@ let store=null, kept=new Set(), keptSrc=new Set(), timer;
 const tx=(mode,job)=>new Promise((ok,no)=>{ const t=store.transaction('f',mode), q=job(t.objectStore('f')); t.oncomplete=()=>ok(q&&q.result); t.onerror=t.onabort=()=>no(t.error); });
 function keep(){ if(!store) return; clearTimeout(timer); timer=setTimeout(writeAll,400); }
 function writeAll(){
-  const now=new Set(items.map(i=>i.id)), meta={v:12,memo:{key:memo.key,set:memo.set,tree:memo.tree},cfg:{...cfg},items:items.map(({id,name,how,ai,remove,holes,tol,ops,bg,tint,inv,copies,k,w,h,light,hard,mask,later,key,orig,raw})=>({id,name,how,ai,remove,holes,tol,ops,bg,tint,inv,copies,k,w,h,light,hard,mask,later,key,raw,orig:orig&&{id:orig.id,name:orig.name}}))};
+  const now=new Set(items.map(i=>i.id)), meta={v:12,memo:{key:memo.key,set:memo.set,tree:memo.tree},cfg:{...cfg},items:items.map(({id,name,how,ai,remove,holes,tol,ops,bg,tint,inv,copies,k,w,h,light,hard,mask,later,key,orig,raw,box,hdDone,sharp,hd,wasLight})=>({id,name,how,ai,remove,holes,tol,ops,bg,tint,inv,copies,k,w,h,light,hard,mask,later,key,raw,orig:orig&&{id:orig.id,name:orig.name},box,hdDone,sharp,hasHd:!!hd,wasLight}))};
   return tx('readwrite',f=>{
     f.put(meta,'meta');
     for(const i of items) if(!kept.has(i.id)||i.fresh){ f.put(i.blob,i.id); i.fresh=false; }
@@ -1631,11 +1707,12 @@ function writeAll(){
     for(const id of keptSrc) if(!src.has(id)) f.delete('s'+id);
     keptSrc=new Set(src.keys());
     for(const i of items) if(i.outNew&&i.out){ f.put(i.out,'o'+i.id); i.outNew=false; }
-    for(const id of kept) if(!now.has(id)){ f.delete(id); f.delete('o'+id); }
+    for(const i of items) if(i.hdNew&&i.hd){ f.put(i.hd,'h'+i.id); i.hdNew=false; }
+    for(const id of kept) if(!now.has(id)){ f.delete(id); f.delete('o'+id); f.delete('h'+id); }
   }).then(()=>{ kept=now; }).catch(()=>{});
 }
 function syncUi(){
-  $('off').value=cfg.offset; $('hp').checked=cfg.hp; $('voice').checked=cfg.voice; $('auto').checked=cfg.auto; $('inv').checked=cfg.inv; $('gap').value=cfg.gap;
+  $('off').value=cfg.offset; $('hp').checked=cfg.hp; $('voice').checked=cfg.voice; $('hd').checked=cfg.hd; $('auto').checked=cfg.auto; $('inv').checked=cfg.inv; $('gap').value=cfg.gap;
   for(const b of $('orient').children) b.setAttribute('aria-pressed',b.dataset.o===cfg.orient);
   for(const b of $('fit').children) b.setAttribute('aria-pressed',b.dataset.f===cfg.fit);
   drawLine(); drawAll(); drawPaint();
@@ -1656,6 +1733,7 @@ async function wake(){
           if(!blob) continue; const it={...m,blob};
           if(m.orig){ let o=origs.get(m.orig.id); if(!o){ store=db; const b=await tx('readonly',f=>f.get('s'+m.orig.id)).catch(()=>null); store=null; if(b){ o={...m.orig,blob:b}; origs.set(o.id,o); keptSrc.add(o.id); } } it.orig=o||null; }
           try{
+            if(m.hasHd){ store=db; it.hd=await tx('readonly',f=>f.get('h'+m.id)).catch(()=>null); store=null; if(!it.hd) it.hdDone=false; }
             store=db; const out=m.mask&&await tx('readonly',f=>f.get('o'+m.id)).catch(()=>null); store=null;
             if(out){ it.out=out; it.url=URL.createObjectURL(out); it.cutKey=''; } else await build(it);       // já recortada: abre na hora
             back.push(it); kept.add(m.id); }catch(e){}
@@ -1672,7 +1750,7 @@ const isApp=()=>matchMedia('(display-mode: standalone)').matches||navigator.stan
 if(location.protocol.startsWith('http')){
   $('install').hidden=isApp();
   // deixa o modelo guardado para funcionar sem internet
-  if(!navigator.connection?.saveData) setTimeout(()=>{ for(const f of ['worker.js','ort.wasm.min.js','ort-wasm-simd-threaded.mjs','ort-wasm-simd-threaded.wasm','u2netp.onnx']) fetch('ia/'+f).catch(()=>{}); },6000);
+  if(!navigator.connection?.saveData) setTimeout(()=>{ for(const f of ['worker.js','ort.wasm.min.js','ort-wasm-simd-threaded.mjs','ort-wasm-simd-threaded.wasm','u2netp.onnx','nitidez.onnx']) fetch('ia/'+f).catch(()=>{}); },6000);
   if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{});
 }
 addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); ask=e; });
