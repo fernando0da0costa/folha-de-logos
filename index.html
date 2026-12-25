@@ -71,7 +71,7 @@ body.busy #sheets{opacity:.55}
 .y{--c:var(--y)}.o{--c:var(--o)}.p{--c:var(--p)}.b{--c:var(--b)}.g{--c:var(--g)}.r{--c:var(--r)}
 #tone[aria-pressed=true]{background:conic-gradient(from 200deg,#ff8f8f,#ffd75e,#8fe0a6,#8cc8ff,#c9b0ff,#ff8f8f)}
 #dkBg{height:calc(var(--row)*2 + 10px);display:flex;flex-direction:column;justify-content:space-between}
-.bgRow{display:flex;gap:14px;align-items:center;height:var(--row)}.key.slim{height:100%;flex:none;font-size:15px;flex-direction:column;gap:2px;width:118px}.key.slim svg{width:30px;height:30px}
+.bgRow{display:flex;gap:14px;align-items:center;height:var(--row)}.key.slim{height:100%;flex:none;font-size:15px;flex-direction:column;gap:2px;width:88px}.key.slim svg{width:30px;height:30px}
 .key.slim[aria-pressed=false]{background:#e4e9e7}
 .pm{display:flex;align-items:center;gap:12px;flex:1;min-width:0}
 .dot{border-radius:50%;background:var(--ink);flex:none}.dot.s{width:10px;height:10px}.dot.l{width:26px;height:26px}
@@ -184,6 +184,7 @@ dialog.full{width:100vw;height:100dvh;max-width:none;max-height:none;border-radi
   </div>
   <div id="dkBg" hidden>
     <div class="bgRow"><button class="key p slim" id="qRemove" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3" stroke-dasharray="3.500 3"/><circle cx="12" cy="12" r="4.500" fill="currentColor"/></svg><span>Sem fundo</span></button>
+      <button class="key y slim" id="qHow" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20L15 9"/><path d="M17.500 2.500l1.200 2.800 2.800 1.200-2.800 1.200-1.200 2.800-1.200-2.800-2.800-1.200 2.800-1.200z" fill="currentColor"/><path d="M8 3v3M6.500 4.500h3"/></svg><span>Mágica</span></button>
       <label class="pm"><i class="dot s"></i><input type="range" id="qTol" min="5" max="150" step="1" aria-label="Quanto tirar do fundo"><i class="dot l"></i></label></div>
     <div class="sw strip" id="qBg"></div>
   </div>
@@ -312,7 +313,7 @@ const COLORS = [['#ffffff','Branco'],['#000000','Preto'],['#e53935','Vermelho'],
   ['#43a047','Verde'],['#1e88e5','Azul'],['#8e24aa','Roxo'],['#ec407a','Rosa']];
 const MAX = 2000;      // lado maior da imagem processada, em pixels
 const MIN = 1400;      // imagem menor que isto é ampliada
-const VERSION = '5 (25/12/2026)';
+const VERSION = '6 (25/12/2026)';
 const MARGIN = 5;      // margem da folha, em mm
 const HP = 15;         // muitas HP jato de tinta não imprimem os últimos 12,7 a 14,5 mm da folha
 let PAD = 1.5;       // respiro entre a linha e a imagem, em mm
@@ -423,7 +424,8 @@ function cut(src, o, keepRaw){
       if(p>=w) visit(p-w); if(p<n-w) visit(p+w);
     }
   };
-  if(o.remove && !already){
+  let faint=0, brim=0;
+  if(o.remove && !already && !o.soft){
     const bg = findBg(s,w,h);
     const border = v => {
       for(let x=0;x<w;x++){ v(x); v(n-w+x); }
@@ -433,10 +435,19 @@ function cut(src, o, keepRaw){
       hard = true;
       for(const c of bg.many) flood({lo:c,hi:c}, border);
     } else {
-      flood(bg, v => {
-        border(v);
-        if(o.holes || bg.checker) for(let p=0;p<n;p++) v(p);
-      });
+      flood(bg, border);
+      if(o.holes || bg.checker){            // miolo das letras: a mancha inteira tem que ser da cor do fundo (creme não é branco)
+        const id=regions.length, seen=new Uint8Array(n), t2=o.tol*o.tol;
+        for(let p=0;p<n;p++){
+          if(mask[p]||seen[p]||!same(bg,p,t2)) continue;
+          const isle=[p]; let core=0; seen[p]=1;
+          for(let a=0;a<isle.length;a++){
+            const q=isle[a], x=q%w, i=q*4, b=nearest(bg,i); if(Math.hypot(s[i]-b[0],s[i+1]-b[1],s[i+2]-b[2])<16) core++;
+            for(const m of [x?q-1:-1,x<w-1?q+1:-1,q-w,q+w]) if(m>=0&&m<n&&!mask[m]&&!seen[m]&&same(bg,m,t2)){ seen[m]=1; isle.push(m); }
+          }
+          if(bg.checker || core>isle.length*.25) for(const q of isle) mask[q]=id;
+        }
+      }
     }
   }
   for(const {x:sx,y:sy} of o.ops.filter(q=>q.t==='tap')){
@@ -488,7 +499,7 @@ function cut(src, o, keepRaw){
       for(let v=Math.max(0,qy-z);v<=Math.min(h-1,qy+z);v++) for(let u=Math.max(0,qx-z);u<=Math.min(w-1,qx+z);u++){
         const g=v*w+u; if(mask[g]||(dist[g]||99)<(dist[q]||99)) continue; f[0]+=s[g*4]; f[1]+=s[g*4+1]; f[2]+=s[g*4+2]; m++; }
       for(let v=0;v<3;v++){ f[v]/=m; ink[e*3+v]=f[v]; f[v]-=B[v]; }
-      fq=Math.hypot(...f); if(fq<18) return;
+      fq=Math.hypot(...f); if(dist[p]===1){ brim++; if(fq<75) faint++; } if(fq<18) return;
       const c=[s[i]-B[0],s[i+1]-B[1],s[i+2]-B[2]];
       const a=(f[0]*c[0]+f[1]*c[1]+f[2]*c[2])/(fq*fq);
       if(Math.hypot(c[0]-a*f[0],c[1]-a*f[1],c[2]-a*f[2])>70) return;       // cor própria do logo
@@ -517,6 +528,9 @@ function cut(src, o, keepRaw){
   } else if(already && k>1.5){
     for(let i=3;i<n*4;i+=4) if(d[i]&&d[i]<255) d[i]=crisp(d[i]/255)*255;
   }
+  if(o.soft) for(let p=0;p<n;p++) d[p*4+3]=d[p*4+3]*o.soft[p]/255;
+  // beirada quase da cor do fundo = degradê ou foto: por cor não funciona
+  const messy = hard || (brim>60 && faint/brim>.3);
   const strokes=o.ops.filter(q=>q.t==='brush'), crop=cropOf(o);
   if(strokes.length){                       // borracha: desenha os riscos e zera embaixo
     const c=document.createElement('canvas'); c.width=w; c.height=h; const x=c.getContext('2d');
@@ -539,8 +553,8 @@ function cut(src, o, keepRaw){
       rim++; if(Math.min(d[p*4],d[p*4+1],d[p*4+2])>205) white++;
     }
   }
-  if(r<0) return {empty:true, already, hard, raw};
-  return {data:out, box:[l,t,r-l+1,b-t+1], light:(o.remove||already) && rim>0 && white/rim>.4, already, hard, raw};
+  if(r<0) return {empty:true, already, hard, raw, messy, faint:faint/brim};
+  return {data:out, box:[l,t,r-l+1,b-t+1], light:!o.soft && (o.remove||already) && rim>0 && white/rim>.6, already, hard, raw, messy, faint:faint/brim};
 }
 
 function paint(res, tint, inv){
@@ -568,10 +582,89 @@ function bgOf(it){
   return (t[0]==='#' ? isLight(t) : it.light !== invOf(it)) ? '#000000' : '#ffffff';
 }
 
+/* ---------- 5b. Foto e degradê: um modelo pequeno acha o objeto, sem mandar nada para a internet ---------- */
+let brain=null, asks=new Map(), askId=0;
+function net(img){
+  return new Promise((ok,no)=>{
+    if(!location.protocol.startsWith('http')||!window.Worker) return no(new Error('sem modelo'));
+    if(!brain){
+      brain=new Worker('ia/worker.js');
+      brain.onmessage=e=>{ const q=asks.get(e.data.id); asks.delete(e.data.id); if(q) e.data.erro?q.no(new Error(e.data.erro)):q.ok(e.data.out); };
+      brain.onerror=()=>{ asks.forEach(q=>q.no(new Error('modelo parou'))); asks.clear(); brain=null; };
+    }
+    const id=++askId; asks.set(id,{ok,no}); brain.postMessage({id,px:img.data}); setTimeout(()=>{ if(asks.delete(id)) no(new Error('demorou')); },90000);
+  });
+}
+async function think(src){                  // devolve {w,h,a}: chance (0..255) de cada ponto ser do objeto
+  const c=document.createElement('canvas'); c.width=src.width; c.height=src.height; c.getContext('2d').putImageData(src,0,0);
+  const q=480/Math.max(c.width,c.height), w=Math.max(8,Math.round(c.width*q)), h=Math.max(8,Math.round(c.height*q)), a=new Uint8Array(w*h);
+  const look=async(x,y,W,H,strict)=>{
+    const t=document.createElement('canvas'); t.width=t.height=320; const g=t.getContext('2d',{willReadFrequently:true}); g.imageSmoothingQuality='high'; g.fillStyle='#fff'; g.fillRect(0,0,320,320);
+    g.drawImage(c,x/q,y/q,W/q,H/q,0,0,320,320); const m=await net(g.getImageData(0,0,320,320));
+    let sure=0, doubt=0; for(const v of m) if(v>.75) sure++; else if(v>.2) doubt++;
+    if(strict && (sure<m.length*.05 || sure>m.length*.8 || doubt>sure*.35)) return;          // faixa vazia: não inventa
+    for(let v=0;v<H;v++) for(let u=0;u<W;u++){
+      const fx=Math.min(318.99,Math.max(0,(u+.5)/W*320-.5)), fy=Math.min(318.99,Math.max(0,(v+.5)/H*320-.5)), X=fx|0, Y=fy|0, i=Y*320+X, e=fx-X, f=fy-Y;
+      const z=(m[i]*(1-e)+m[i+1]*e)*(1-f)+(m[i+320]*(1-e)+m[i+321]*e)*f, p=(y+v)*w+x+u; a[p]=Math.max(a[p],Math.round(Math.min(1,Math.max(0,z))*255));
+    }
+  };
+  await look(0,0,w,h,false);
+  let l=w,t=h,r=-1,b=-1; for(let y=0,p=0;y<h;y++) for(let x=0;x<w;x++,p++) if(a[p]>127){ if(x<l)l=x; if(x>r)r=x; if(y<t)t=y; if(y>b)b=y; }
+  if(r<0) return {w,h,a};
+  // sobrou uma faixa grande? olha de novo só nela (é onde fica o nome num cartaz)
+  if(h-b>h*.22) await look(0,b+2,w,h-b-2,true); if(t>h*.22) await look(0,0,w,t-1,true);
+  if(w-r>w*.3) await look(r+2,0,w-r-2,h,true); if(l>w*.3) await look(0,0,l-1,h,true);
+  return {w,h,a};
+}
+/* Encosta a máscara do modelo na beirada real do desenho (filtro guiado) */
+function snug(src,m,tol){
+  const W=src.width,H=src.height,q=Math.min(1,1000/Math.max(W,H)),w=Math.round(W*q),h=Math.round(H*q),n=w*h, I=new Float32Array(n), P=new Float32Array(n), s=src.data;
+  for(let y=0,p=0;y<h;y++) for(let x=0;x<w;x++,p++){
+    const i=(Math.min(H-1,(y/q)|0)*W+Math.min(W-1,(x/q)|0))*4; I[p]=(.299*s[i]+.587*s[i+1]+.114*s[i+2])/255;
+    const fx=Math.min(m.w-1.01,Math.max(0,(x+.5)/w*m.w-.5)), fy=Math.min(m.h-1.01,Math.max(0,(y+.5)/h*m.h-.5)), X=fx|0,Y=fy|0,k=Y*m.w+X,e=fx-X,f=fy-Y;
+    P[p]=((m.a[k]*(1-e)+m.a[k+1]*e)*(1-f)+(m.a[k+m.w]*(1-e)+m.a[k+m.w+1]*e)*f)/255;
+  }
+  const R=5, box=A=>{ const T=new Float32Array(n), O=new Float32Array(n);
+    for(let y=0;y<h;y++){ let c=0,k=0; for(let x=-R;x<w;x++){ if(x+R<w){ c+=A[y*w+x+R]; k++; } if(x-R-1>=0){ c-=A[y*w+x-R-1]; k--; } if(x>=0) T[y*w+x]=c/k; } }
+    for(let x=0;x<w;x++){ let c=0,k=0; for(let y=-R;y<h;y++){ if(y+R<h){ c+=T[(y+R)*w+x]; k++; } if(y-R-1>=0){ c-=T[(y-R-1)*w+x]; k--; } if(y>=0) O[y*w+x]=c/k; } } return O; };
+  const mul=(A,B)=>A.map((v,i)=>v*B[i]), mI=box(I), mP=box(P), cIP=box(mul(I,P)), cII=box(mul(I,I)), a=new Float32Array(n), b=new Float32Array(n);
+  for(let i=0;i<n;i++){ a[i]=(cIP[i]-mI[i]*mP[i])/(cII[i]-mI[i]*mI[i]+4e-4); b[i]=mP[i]-a[i]*mI[i]; }
+  const A=box(a), B=box(b), out=new Uint8Array(W*H), cutAt=Math.max(.12,Math.min(.88,.45+(tol-36)*.004));
+  for(let i=0;i<n;i++) I[i]=A[i]*I[i]+B[i];
+  for(let y=0,p=0;y<h;y++) for(let x=0;x<w;x++,p++){                    // entra 1 ponto para não levar fiapo do fundo
+    let v=I[p]; if(x&&I[p-1]<v)v=I[p-1]; if(x<w-1&&I[p+1]<v)v=I[p+1]; if(y&&I[p-w]<v)v=I[p-w]; if(y<h-1&&I[p+w]<v)v=I[p+w]; P[p]=v;
+  }
+  // miolo fraco cercado de objeto conta como objeto
+  const outer=new Uint8Array(n), st=[], go=p=>{ if(!outer[p]&&P[p]<cutAt){ outer[p]=1; st.push(p); } };
+  for(let x=0;x<w;x++){ go(x); go(n-w+x); } for(let y=0;y<h;y++){ go(y*w); go(y*w+w-1); }
+  while(st.length){ const p=st.pop(),x=p%w; if(x) go(p-1); if(x<w-1) go(p+1); if(p>=w) go(p-w); if(p<n-w) go(p+w); }
+  for(let i=0;i<n;i++) if(!outer[i]&&P[i]<cutAt&&P[i]>.1) P[i]=1;
+  const seen=new Uint8Array(n);             // ilhas soltas (estrelas, poeira)
+  for(let p=0;p<n;p++){ if(seen[p]||P[p]<cutAt) continue; const isle=[p]; seen[p]=1;
+    for(let a=0;a<isle.length;a++){ const v=isle[a],x=v%w; for(const m of [x?v-1:-1,x<w-1?v+1:-1,v-w,v+w]) if(m>=0&&m<n&&!seen[m]&&P[m]>=cutAt){ seen[m]=1; isle.push(m); } }
+    if(isle.length<n*.0008) for(const v of isle) P[v]=0; }
+  for(let y=0,p=0;y<H;y++) for(let x=0;x<W;x++,p++){
+    const fx=Math.min(w-1.01,Math.max(0,(x+.5)*q-.5)), fy=Math.min(h-1.01,Math.max(0,(y+.5)*q-.5)), X=fx|0,Y=fy|0,k=Y*w+X,e=fx-X,f=fy-Y;
+    const v=(P[k]*(1-e)+P[k+1]*e)*(1-f)+(P[k+w]*(1-e)+P[k+w+1]*e)*f; out[p]=Math.max(0,Math.min(1,(v-cutAt)*4+.5))*255;
+  }
+  return out;
+}
+
 /* Processa um item e guarda o PNG recortado */
 async function build(it, src, keepRaw){
   src = src || await decode(it.blob);
-  let res = cut(src, it, keepRaw), raw = res.raw;
+  let res;
+  if(!it.remove || it.how!=='ia') res = cut(src, it, keepRaw);
+  if(it.remove && (it.how==='ia' || (!it.how && res.messy))){
+    try{
+      if(!it.ai) it.ai = await think(src);
+      const sure = it.ai.a.reduce((c,v)=>c+(v>127),0)/it.ai.a.length;
+      if(sure>.015 && sure<.97){ res = cut(src, {...it, soft:snug(src,it.ai,it.tol)}, keepRaw); it.how='ia'; }
+    }catch(e){ console.warn('IA:',e.message); }
+    if(!res) res = cut(src, it, keepRaw);
+  }
+  if(!it.how && it.remove && !res.messy) it.how='cor';
+  let raw = res.raw;
   it.gone = !!res.empty;
   if(res.empty) res = cut(src, {...it, remove:false, ops:[]});   // sumiu tudo: volta a original
   if(res.empty) throw new Error('vazia');
@@ -848,7 +941,7 @@ function glide(old){
 let bgOpen=false, bgRef=null;
 function select(it,key){ if(bgOpen) endBg(); sel=it?{it,key}:null; render(); }
 /* Voltar uma vez: guarda como estava antes de cada mudança */
-const sign = () => JSON.stringify(items.map(i=>[i.id,i.k,i.remove,i.holes,i.tol,i.ops,i.bg,i.tint,i.inv,i.copies,i.blob.size]))+JSON.stringify(cfg);
+const sign = () => JSON.stringify(items.map(i=>[i.id,i.k,i.remove,i.how,i.holes,i.tol,i.ops,i.bg,i.tint,i.inv,i.copies,i.blob.size]))+JSON.stringify(cfg);
 const photo = () => ({items:items.map(i=>({...i,ops:i.ops.slice()})),cfg:{...cfg},memo:{...memo},sign:sign()});
 let kept2=[];
 function mark(){ hist.push(photo()); if(hist.length>40) hist.shift(); kept2=ahead; ahead=[]; }
@@ -875,7 +968,7 @@ function carry(e,b,key){
     if(into){ mark(); hist[hist.length-1].sign=''; swapSpots(key,into); sel=null; render(); } };
 }
 /* Fundo ali mesmo na folha */
-function showBg(){ const it=sel.it; $('qRemove').setAttribute('aria-pressed',it.remove); $('qTol').value=it.tol; $('qTol').disabled=!it.remove; drawQ(); }
+function showBg(){ const it=sel.it; $('qRemove').setAttribute('aria-pressed',it.remove); $('qHow').setAttribute('aria-pressed',it.remove&&it.how==='ia'); $('qTol').value=it.tol; $('qTol').disabled=!it.remove; drawQ(); }
 let qRun=false, qAgain=false, qPix=null;
 async function quick(){                     // refaz só a imagem escolhida
   if(!sel) return; if(qRun){ qAgain=true; return; }
@@ -888,6 +981,7 @@ const drawQ=swatches($('qBg'), [['auto','Auto']], ()=>sel?(sel.it.bg??cfg.bg):'a
 $('bBg').onclick=()=>{ mark(); bgRef=scaleOf(sel.it); bgOpen=true; render(); };
 function endBg(){ bgOpen=false; qPix=null; unmark(); }
 $('qRemove').onclick=()=>{ sel.it.remove=!sel.it.remove; quick(); };
+$('qHow').onclick=()=>{ const it=sel.it; it.how=it.remove&&it.how==='ia'?'cor':'ia'; it.remove=true; it.tol=36; $('status').textContent='Pensando…'; quick(); };
 $('qTol').oninput=e=>{ sel.it.tol=+e.target.value; sel.it.remove=true; quick(); };
 function drop(list){ mark(); items=items.filter(i=>!list.includes(i)); sel=null; bgOpen=false; render(); }
 $('ok').onclick=()=>{ if(bgOpen){ endBg(); render(); } else select(null); };
@@ -1251,7 +1345,7 @@ $('board').onclose=async()=>{              // fechar guarda sempre; para desisti
   const it=target, changed=steps.length>0; steps=[]; target=null; if(!changed) return;
   busy++; render(); const blob=await new Promise(q=>dc.toBlob(q,'image/png'));
   const base={blob,remove:false,holes:false,tol:36,ops:[],tint:'orig',inv:false,url:null};
-  const neu=it?{...it,...base,fresh:true}:{...base,id:nextId++,name:'desenho',bg:null,copies:1,k:1};
+  const neu=it?{...it,...base,how:null,ai:null,fresh:true}:{...base,id:nextId++,name:'desenho',bg:null,copies:1,k:1};
   mark(); let good=true; try{ await build(neu); }catch(e){ good=false; hist.pop(); }
   busy--; if(good){ if(it){ items=items.map(i=>i===it?neu:i); sel=null; } else items.push(neu); }
   render();
@@ -1330,7 +1424,7 @@ let store=null, kept=new Set(), timer;
 const tx=(mode,job)=>new Promise((ok,no)=>{ const t=store.transaction('f',mode), q=job(t.objectStore('f')); t.oncomplete=()=>ok(q&&q.result); t.onerror=t.onabort=()=>no(t.error); });
 function keep(){ if(!store) return; clearTimeout(timer); timer=setTimeout(writeAll,400); }
 function writeAll(){
-  const now=new Set(items.map(i=>i.id)), meta={memo:{key:memo.key,set:memo.set,tree:memo.tree},cfg:{...cfg},items:items.map(({id,name,remove,holes,tol,ops,bg,tint,inv,copies,k})=>({id,name,remove,holes,tol,ops,bg,tint,inv,copies,k}))};
+  const now=new Set(items.map(i=>i.id)), meta={memo:{key:memo.key,set:memo.set,tree:memo.tree},cfg:{...cfg},items:items.map(({id,name,how,ai,remove,holes,tol,ops,bg,tint,inv,copies,k})=>({id,name,how,ai,remove,holes,tol,ops,bg,tint,inv,copies,k}))};
   return tx('readwrite',f=>{
     f.put(meta,'meta');
     for(const i of items) if(!kept.has(i.id)||i.fresh){ f.put(i.blob,i.id); i.fresh=false; }
@@ -1368,6 +1462,8 @@ let ask=null;
 const isApp=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 if(location.protocol.startsWith('http')){
   $('install').hidden=isApp();
+  // deixa o modelo guardado para funcionar sem internet
+  if(!navigator.connection?.saveData) setTimeout(()=>{ for(const f of ['worker.js','ort.wasm.min.js','ort-wasm-simd-threaded.mjs','ort-wasm-simd-threaded.wasm','u2netp.onnx']) fetch('ia/'+f).catch(()=>{}); },6000);
   if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{});
 }
 addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); ask=e; });

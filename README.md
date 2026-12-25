@@ -37,6 +37,11 @@ Segure a engrenagem por 1 segundo para abrir a **Área do adulto**:
 
 Área do adulto → **Instalar aplicativo**. Depois de aberto uma vez, funciona sem internet. A versão nova entra sozinha quando ele é aberto com internet.
 
-## Limite
+## Como o fundo é tirado
 
-A remoção do fundo funciona por cor. Vai bem em logos e desenhos com fundo liso. Em fotos com fundo cheio de detalhes pode sobrar ou faltar pedaço.
+1. **Por cor:** para logos e desenhos com fundo liso. É rápido e deixa a borda nítida.
+2. **Mágica:** quando o fundo é foto ou degradê, um modelo pequeno (U²-Net, versão p) acha o objeto principal. Roda no próprio aparelho. Na primeira vez baixa cerca de 20 MB, depois funciona sem internet.
+
+A página escolhe sozinha. Para trocar, toque na imagem, em **Fundo** e em **Mágica**.
+
+Licenças do modelo e do ONNX Runtime: veja `ia/LEIA-ME.md`.
